@@ -109,8 +109,27 @@ export function SignupForm() {
     <div className="signup-page bg-background relative isolate flex min-h-screen flex-col overflow-hidden text-foreground">
       <div
         aria-hidden="true"
-        className="signup-page__backdrop pointer-events-none absolute inset-0 -z-1"
-      />
+        className="pointer-events-none absolute inset-0 -z-1 overflow-hidden bg-neutral-100 dark:bg-neutral-950"
+      >
+        <video
+          autoPlay
+          loop
+          muted
+          playsInline
+          preload="auto"
+          src="/auth/video-1.webm"
+          className="size-full object-cover dark:hidden"
+        />
+        <video
+          autoPlay
+          loop
+          muted
+          playsInline
+          preload="auto"
+          src="/auth/video-1-dark.webm"
+          className="hidden size-full object-cover dark:block"
+        />
+      </div>
 
       <Link
         href="/"
@@ -127,6 +146,10 @@ export function SignupForm() {
           <div
             aria-hidden="true"
             className="signup-page__card-highlight pointer-events-none absolute inset-0 rounded-[inherit]"
+          />
+          <div
+            aria-hidden="true"
+            className="signup-page__card-border pointer-events-none absolute inset-0 rounded-[inherit]"
           />
 
           <CardHeader className="relative justify-center gap-2 px-6 text-center">
