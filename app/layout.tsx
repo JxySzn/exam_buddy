@@ -1,15 +1,36 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import localFont from "next/font/local";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
+const tobias = localFont({
+  src: [
+    { path: "../public/fonts/Tobias-Regular.woff2", weight: "400", style: "normal" },
+    { path: "../public/fonts/Tobias-Medium.woff2", weight: "500", style: "normal" },
+  ],
+  variable: "--font-tobias",
+  display: "swap",
+  fallback: ["Times New Roman", "serif"],
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
+const lausanne = localFont({
+  src: [
+    { path: "../public/fonts/TWKLausanne-350.woff2", weight: "350", style: "normal" },
+    { path: "../public/fonts/TWKLausanne-400.woff", weight: "400", style: "normal" },
+    { path: "../public/fonts/TWKLausanne-500.woff2", weight: "500", style: "normal" },
+    { path: "../public/fonts/TWKLausanne-600.woff", weight: "600", style: "normal" },
+  ],
+  variable: "--font-lausanne",
+  display: "swap",
+  fallback: ["Arial", "sans-serif"],
+});
+
+const apercuMono = localFont({
+  src: "../public/fonts/ApercuMonoPro-Regular.woff2",
+  weight: "400",
+  variable: "--font-apercu-mono",
+  display: "swap",
+  fallback: ["ui-monospace", "SFMono-Regular", "Menlo", "monospace"],
 });
 
 export const metadata: Metadata = {
@@ -21,9 +42,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${tobias.variable} ${lausanne.variable} ${apercuMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col">
+        <TooltipProvider>{children}</TooltipProvider>
+      </body>
     </html>
   );
 }
