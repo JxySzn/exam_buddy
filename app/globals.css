@@ -94,22 +94,22 @@
   --tf-btn-tertiary-hover: var(--tf-purple-600);
 
   /* Type */
-  --tf-font-display: var(--font-tobias), "Times New Roman", serif;
+  --tf-font-display: var(--tf-font-sans);
   --tf-font-sans: var(--font-lausanne), Arial, sans-serif;
   --tf-font-mono: var(--font-apercu-mono), ui-monospace, SFMono-Regular, Menlo,
     monospace;
 
   --tf-text-display: 5rem;
-  --tf-lh-display: 1;
-  --tf-ls-display: -1px;
+  --tf-lh-display: 1.02;
+  --tf-ls-display: 0px;
 
   --tf-text-h1: 4.5rem;
-  --tf-lh-h1: 1;
-  --tf-ls-h1: -2px;
+  --tf-lh-h1: 1.05;
+  --tf-ls-h1: 0px;
 
   --tf-text-h2: 4rem;
   --tf-lh-h2: 1.1;
-  --tf-ls-h2: -2px;
+  --tf-ls-h2: 0px;
 
   --tf-text-h3: 3rem;
   --tf-lh-h3: 1.15;
@@ -202,15 +202,15 @@
   :root {
     --tf-text-display: 3rem;
     --tf-lh-display: 1.1;
-    --tf-ls-display: -1px;
+    --tf-ls-display: 0px;
 
     --tf-text-h1: 3rem;
     --tf-lh-h1: 1.1;
-    --tf-ls-h1: -1px;
+    --tf-ls-h1: 0px;
 
     --tf-text-h2: 2.25rem;
     --tf-lh-h2: 1.15;
-    --tf-ls-h2: -1px;
+    --tf-ls-h2: 0px;
 
     --tf-text-h3: 1.875rem;
     --tf-text-h4: 1.5rem;
@@ -462,7 +462,7 @@
 
   h1,
   h2 {
-    font-family: var(--tf-font-display);
+    font-family: var(--tf-font-sans);
     font-weight: 400;
     text-wrap: balance;
   }
@@ -551,7 +551,7 @@
 
   /* Typography ------------------------------------------------------------ */
   .type-display {
-    font-family: var(--tf-font-display);
+    font-family: var(--tf-font-sans);
     font-size: var(--tf-text-display);
     line-height: var(--tf-lh-display);
     letter-spacing: var(--tf-ls-display);
@@ -560,7 +560,7 @@
   }
 
   .type-h1 {
-    font-family: var(--tf-font-display);
+    font-family: var(--tf-font-sans);
     font-size: var(--tf-text-h1);
     line-height: var(--tf-lh-h1);
     letter-spacing: var(--tf-ls-h1);
@@ -569,7 +569,7 @@
   }
 
   .type-h2 {
-    font-family: var(--tf-font-display);
+    font-family: var(--tf-font-sans);
     font-size: var(--tf-text-h2);
     line-height: var(--tf-lh-h2);
     letter-spacing: var(--tf-ls-h2);

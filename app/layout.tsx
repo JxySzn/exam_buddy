@@ -3,16 +3,6 @@ import localFont from "next/font/local";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import "./globals.css";
 
-const tobias = localFont({
-  src: [
-    { path: "../public/fonts/Tobias-Regular.woff2", weight: "400", style: "normal" },
-    { path: "../public/fonts/Tobias-Medium.woff2", weight: "500", style: "normal" },
-  ],
-  variable: "--font-tobias",
-  display: "swap",
-  fallback: ["Times New Roman", "serif"],
-});
-
 const lausanne = localFont({
   src: [
     { path: "../public/fonts/TWKLausanne-350.woff2", weight: "350", style: "normal" },
@@ -42,7 +32,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${tobias.variable} ${lausanne.variable} ${apercuMono.variable} h-full antialiased`}
+      className={`${lausanne.variable} ${apercuMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
         <TooltipProvider>{children}</TooltipProvider>
