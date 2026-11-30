@@ -261,7 +261,7 @@ function AdminSidebarHeader() {
         <SidebarMenuItem>
           <SidebarMenuButton size="lg" asChild className="rounded-[6px]">
             <Link href="/dashboard">
-              <span className="bg-primary text-primary-foreground flex size-8 shrink-0 items-center justify-center rounded-md">
+              <span className="bg-primary text-primary-foreground flex size-8 shrink-0 items-center justify-center rounded-[6px]">
                 <GraduationCap className="size-4" />
               </span>
               <span className="grid flex-1 text-left leading-tight">
@@ -288,7 +288,7 @@ function AdminSidebarFooter() {
         <SidebarMenuItem>
           <SidebarMenuButton size="lg" asChild className="rounded-[6px]">
             <Link href="/dashboard/settings">
-              <Avatar size="sm" className="size-8">
+              <Avatar>
                 <AvatarFallback className="bg-muted text-foreground text-xs font-medium">
                   AM
                 </AvatarFallback>
@@ -433,7 +433,7 @@ export function AdminSidebar() {
   const pathname = usePathname();
 
   return (
-    <Sidebar collapsible="icon">
+    <Sidebar collapsible="icon" variant="floating">
       <AdminSidebarHeader />
       <SidebarContent>
         <FavoritesGroup />

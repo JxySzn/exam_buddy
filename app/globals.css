@@ -845,130 +845,98 @@
 }
 
 /* ---------------------------------------------------------------------------
-   /signup — the register-10 layout recoloured with the Typeform tokens.
-   Scoped to the page so no other screen inherits the glass treatment.
+   /signup — pixel-faithful clone of shadcnstudio register-10: a translucent
+   glass card floating over the satin-fold background video. Scoped to the page
+   so no other screen inherits these overrides.
    ------------------------------------------------------------------------- */
 
-.signup-page__backdrop {
-  background-image:
-    radial-gradient(
-      ellipse 70% 45% at 14% 6%,
-      var(--tf-neutral-400) 0%,
-      transparent 68%
-    ),
-    radial-gradient(
-      ellipse 48% 55% at 92% 4%,
-      var(--tf-neutral-300) 0%,
-      transparent 62%
-    ),
-    radial-gradient(
-      ellipse 70% 48% at 82% 82%,
-      var(--tf-neutral-300) 0%,
-      transparent 66%
-    ),
-    radial-gradient(
-      ellipse 55% 38% at 6% 92%,
-      var(--tf-neutral-400) 0%,
-      transparent 68%
-    ),
-    linear-gradient(
-      118deg,
-      var(--tf-neutral-25) 0%,
-      var(--tf-neutral-200) 38%,
-      var(--tf-neutral-25) 58%,
-      var(--tf-neutral-100) 100%
-    );
-  animation: signup-backdrop-drift 28s ease-in-out infinite alternate;
-}
-
-.signup-page__backdrop::after {
-  content: "";
-  position: absolute;
-  inset: -20%;
-  background:
-    linear-gradient(
-      108deg,
-      transparent 30%,
-      color-mix(in srgb, var(--tf-neutral-600) 14%, transparent) 31%,
-      transparent 33%
-    ),
-    linear-gradient(
-      100deg,
-      transparent 64%,
-      color-mix(in srgb, var(--tf-neutral-600) 10%, transparent) 65%,
-      transparent 67%
-    );
-  filter: blur(2px);
-}
-
-@keyframes signup-backdrop-drift {
-  from {
-    transform: scale(1) translate3d(0, 0, 0);
-  }
-  to {
-    transform: scale(1.12) translate3d(-1.5%, 1.5%, 0);
-  }
-}
-
+/* Glass card: 10% white fill, 8px blur + 1.25 saturate, 1px white border,
+   14px radius, inset white glow + drop shadow. */
 .signup-page__card {
-  background-color: color-mix(in srgb, var(--card) 78%, transparent);
-  border-color: color-mix(in srgb, var(--tf-border-strong) 55%, transparent);
+  background-color: color-mix(in srgb, var(--tf-white) 10%, transparent);
+  border: 1px solid rgb(255 255 255 / 0.2);
+  border-radius: 14px;
   box-shadow:
-    inset 0 0 20px 0 rgb(255 255 255 / 0.35),
-    0 20px 50px -12px rgb(42 34 43 / 0.28);
-  backdrop-filter: blur(14px) saturate(125%);
-  -webkit-backdrop-filter: blur(14px) saturate(125%);
+    inset 0 0 20px 0 rgb(255 255 255 / 0.15),
+    0 20px 50px -12px rgb(0 0 0 / 0.3);
+  backdrop-filter: blur(8px) saturate(1.25);
 }
 
+/* Top-left radial highlight overlay. */
 .signup-page__card-highlight {
   background: radial-gradient(
-    ellipse 70% 45% at 15% 0%,
-    color-mix(in srgb, var(--tf-white) 55%, transparent),
+    70% 45% at 15% 0,
+    rgb(255 255 255 / 0.2),
     transparent 70%
   );
 }
 
+/* 1px gradient border overlay (mask-composite: exclude). */
+.signup-page__card-border {
+  padding: 1px;
+  background: linear-gradient(
+    to right bottom,
+    rgb(255 255 255 / 0.9),
+    rgb(255 255 255 / 0.1) 50%,
+    rgb(255 255 255 / 0.6)
+  );
+  mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000);
+  mask-clip: content-box, border-box;
+  mask-composite: exclude;
+  -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000);
+  -webkit-mask-clip: content-box, border-box;
+  -webkit-mask-composite: xor;
+}
+
+/* Inputs: 40px tall, 8px radius, white/40 fill, black/15 border. */
 .signup-page [data-slot="input"] {
-  background-color: color-mix(in srgb, var(--tf-white) 78%, transparent);
+  height: 2.5rem;
+  padding: 0.25rem 0.75rem;
+  border-radius: 8px;
+  border-color: rgb(0 0 0 / 0.15);
+  background-color: rgb(255 255 255 / 0.4);
+  box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.05);
+  font-size: 0.875rem;
 }
 
 .signup-page [data-slot="input"][type="password"] {
   padding-right: 2.75rem;
 }
 
-.dark .signup-page__backdrop {
-  background-image:
-    radial-gradient(
-      ellipse 60% 55% at 12% 18%,
-      color-mix(in srgb, var(--tf-neutral-800) 75%, transparent),
-      transparent 70%
-    ),
-    radial-gradient(
-      ellipse 45% 50% at 85% 12%,
-      color-mix(in srgb, var(--tf-neutral-1000) 80%, transparent),
-      transparent 72%
-    ),
-    radial-gradient(
-      ellipse 55% 40% at 78% 80%,
-      color-mix(in srgb, var(--tf-neutral-900) 85%, transparent),
-      transparent 70%
-    ),
-    radial-gradient(
-      ellipse 45% 35% at 18% 88%,
-      color-mix(in srgb, var(--tf-neutral-800) 70%, transparent),
-      transparent 70%
-    ),
-    linear-gradient(
-      135deg,
-      var(--tf-neutral-1000) 0%,
-      var(--tf-neutral-900) 45%,
-      var(--tf-neutral-1000) 100%
-    );
+/* Buttons: 36px tall, 8px radius, 14px/500 (undo the global 3rem pill). */
+.signup-page [data-slot="button"][data-size="default"] {
+  height: 2.25rem;
+  padding-inline: 0.75rem;
+  border-radius: 8px;
+  font-size: 0.875rem;
+  font-weight: 500;
 }
 
+/* Social buttons: white/30 fill, black/10 border, subtle shadow. */
+.signup-page [data-slot="button"][data-variant="outline"] {
+  background-color: rgb(255 255 255 / 0.3);
+  border-color: rgb(0 0 0 / 0.1);
+  box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.05);
+}
+
+.signup-page [data-slot="button"][data-variant="outline"]:hover {
+  background-color: rgb(255 255 255 / 0.5);
+}
+
+/* Submit: near-black fill, near-white text. */
+.signup-page [data-slot="button"][data-variant="default"] {
+  background-color: #191919;
+  color: #fafafa;
+}
+
+.signup-page [data-slot="button"][data-variant="default"]:hover {
+  background-color: #2b2b2b;
+}
+
+/* Dark variants (mirror the target's dark: overrides). */
 .dark .signup-page__card {
-  background-color: color-mix(in srgb, var(--card) 80%, transparent);
-  border-color: color-mix(in srgb, var(--tf-neutral-1000) 55%, transparent);
+  background-color: color-mix(in srgb, var(--tf-neutral-1000) 10%, transparent);
+  border-color: rgb(255 255 255 / 0.05);
   box-shadow:
     inset 0 0 20px 0 rgb(255 255 255 / 0.04),
     0 24px 60px -12px rgb(0 0 0 / 0.7);
@@ -976,18 +944,40 @@
 
 .dark .signup-page__card-highlight {
   background: radial-gradient(
-    ellipse 70% 45% at 15% 0%,
-    color-mix(in srgb, var(--tf-white) 12%, transparent),
+    70% 45% at 15% 0,
+    rgb(255 255 255 / 0.07),
     transparent 70%
   );
 }
 
-.dark .signup-page [data-slot="input"] {
-  background-color: color-mix(in srgb, var(--tf-neutral-900) 80%, transparent);
+.dark .signup-page__card-border {
+  background: linear-gradient(
+    to right bottom,
+    rgb(255 255 255 / 0.55),
+    rgb(255 255 255 / 0.05) 50%,
+    rgb(255 255 255 / 0.3)
+  );
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .signup-page__backdrop {
-    animation: none;
-  }
+.dark .signup-page [data-slot="input"] {
+  border-color: rgb(255 255 255 / 0.2);
+  background-color: rgb(255 255 255 / 0.05);
+}
+
+.dark .signup-page [data-slot="button"][data-variant="outline"] {
+  background-color: transparent;
+  border-color: rgb(255 255 255 / 0.15);
+}
+
+.dark .signup-page [data-slot="button"][data-variant="outline"]:hover {
+  background-color: rgb(255 255 255 / 0.1);
+}
+
+.dark .signup-page [data-slot="button"][data-variant="default"] {
+  background-color: #e5e5e5;
+  color: #171717;
+}
+
+.dark .signup-page [data-slot="button"][data-variant="default"]:hover {
+  background-color: #d4d4d4;
 }

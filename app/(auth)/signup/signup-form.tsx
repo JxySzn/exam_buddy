@@ -176,14 +176,14 @@ export function SignupForm() {
             <div className="flex items-center gap-3">
               <span
                 aria-hidden="true"
-                className="from-border to-transparent h-px flex-1 bg-linear-to-l"
+                className="from-transparent to-foreground/15 dark:to-foreground/20 h-px flex-1 bg-linear-to-r"
               />
               <span className="text-muted-foreground shrink-0 text-xs">
                 or sign up with
               </span>
               <span
                 aria-hidden="true"
-                className="from-border to-transparent h-px flex-1 bg-linear-to-r"
+                className="from-transparent to-foreground/15 dark:to-foreground/20 h-px flex-1 bg-linear-to-l"
               />
             </div>
 
