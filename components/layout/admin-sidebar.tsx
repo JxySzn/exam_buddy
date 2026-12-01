@@ -108,25 +108,25 @@ const navGroups: NavGroup[] = [
     items: [
       {
         title: "Overview",
-        href: "/dashboard",
+        href: "/admin_dashboard",
         icon: ChartLine,
         iconClassName: "text-brand",
       },
       {
         title: "Exams",
-        href: "/dashboard/exams",
+        href: "/admin_dashboard/exams",
         icon: FileQuestion,
         iconClassName: "text-info",
       },
       {
         title: "Results",
-        href: "/dashboard/results",
+        href: "/admin_dashboard/results",
         icon: TrendingUp,
         iconClassName: "text-success",
       },
       {
         title: "Questions",
-        href: "/dashboard/questions",
+        href: "/admin_dashboard/questions",
         icon: ListFilter,
         iconClassName: "text-brand",
       },
@@ -137,19 +137,19 @@ const navGroups: NavGroup[] = [
     items: [
       {
         title: "Students",
-        href: "/dashboard/students",
+        href: "/admin_dashboard/students",
         icon: Users,
         iconClassName: "text-brand",
       },
       {
         title: "Classes",
-        href: "/dashboard/classes",
+        href: "/admin_dashboard/classes",
         icon: School,
         iconClassName: "text-info",
       },
       {
         title: "Subjects",
-        href: "/dashboard/subjects",
+        href: "/admin_dashboard/subjects",
         icon: BookOpen,
         iconClassName: "text-danger",
       },
@@ -160,13 +160,13 @@ const navGroups: NavGroup[] = [
     items: [
       {
         title: "Sessions",
-        href: "/dashboard/sessions",
+        href: "/admin_dashboard/sessions",
         icon: ListTodo,
         iconClassName: "text-success",
       },
       {
         title: "Submissions",
-        href: "/dashboard/submissions",
+        href: "/admin_dashboard/submissions",
         icon: StickyNote,
         iconClassName: "text-info",
       },
@@ -175,8 +175,8 @@ const navGroups: NavGroup[] = [
         icon: Workflow,
         iconClassName: "text-warning",
         children: [
-          { title: "Rules", href: "/dashboard/automations/rules" },
-          { title: "Templates", href: "/dashboard/automations/templates" },
+          { title: "Rules", href: "/admin_dashboard/automations/rules" },
+          { title: "Templates", href: "/admin_dashboard/automations/templates" },
         ],
       },
     ],
@@ -189,8 +189,8 @@ const navGroups: NavGroup[] = [
         icon: Table2,
         iconClassName: "text-muted-foreground",
         children: [
-          { title: "Students", href: "/dashboard/students" },
-          { title: "Exams", href: "/dashboard/exams" },
+          { title: "Students", href: "/admin_dashboard/students" },
+          { title: "Exams", href: "/admin_dashboard/exams" },
         ],
       },
       {
@@ -198,23 +198,23 @@ const navGroups: NavGroup[] = [
         icon: Kanban,
         iconClassName: "text-muted-foreground",
         children: [
-          { title: "Students", href: "/dashboard/students" },
-          { title: "Exams", href: "/dashboard/exams" },
+          { title: "Students", href: "/admin_dashboard/students" },
+          { title: "Exams", href: "/admin_dashboard/exams" },
         ],
       },
       {
         title: "Grid",
         icon: LayoutGrid,
         iconClassName: "text-muted-foreground",
-        children: [{ title: "Subjects", href: "/dashboard/subjects" }],
+        children: [{ title: "Subjects", href: "/admin_dashboard/subjects" }],
       },
       {
         title: "Calendar",
         icon: CalendarDays,
         iconClassName: "text-muted-foreground",
         children: [
-          { title: "Schedule", href: "/dashboard/calendar/schedule" },
-          { title: "Deadlines", href: "/dashboard/calendar/deadlines" },
+          { title: "Schedule", href: "/admin_dashboard/calendar/schedule" },
+          { title: "Deadlines", href: "/admin_dashboard/calendar/deadlines" },
         ],
       },
     ],
@@ -224,7 +224,7 @@ const navGroups: NavGroup[] = [
     items: [
       {
         title: "Settings",
-        href: "/dashboard/settings",
+        href: "/admin_dashboard/settings",
         icon: Settings,
         iconClassName: "text-muted-foreground",
       },
@@ -233,7 +233,7 @@ const navGroups: NavGroup[] = [
         icon: LogIn,
         iconClassName: "text-muted-foreground",
         children: [
-          { title: "Sign in", href: "/" },
+          { title: "Sign in", href: "/signin" },
           { title: "Sign up", href: "/signup" },
         ],
       },
@@ -250,7 +250,7 @@ const navGroups: NavGroup[] = [
 
 function isActivePath(pathname: string, href?: string) {
   if (!href) return false;
-  if (href === "/dashboard") return pathname === "/dashboard";
+  if (href === "/admin_dashboard") return pathname === "/admin_dashboard";
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
@@ -260,7 +260,7 @@ function AdminSidebarHeader() {
       <SidebarMenu>
         <SidebarMenuItem>
           <SidebarMenuButton size="lg" asChild className="rounded-[6px]">
-            <Link href="/dashboard">
+            <Link href="/admin_dashboard">
               <span className="bg-primary text-primary-foreground flex size-8 shrink-0 items-center justify-center rounded-[6px]">
                 <GraduationCap className="size-4" />
               </span>
@@ -287,7 +287,7 @@ function AdminSidebarFooter() {
       <SidebarMenu>
         <SidebarMenuItem>
           <SidebarMenuButton size="lg" asChild className="rounded-[6px]">
-            <Link href="/dashboard/settings">
+            <Link href="/admin_dashboard/settings">
               <Avatar>
                 <AvatarFallback className="bg-muted text-foreground text-xs font-medium">
                   AM
@@ -322,7 +322,7 @@ function FavoritesGroup() {
                 asChild
                 className="rounded-[6px] text-muted-foreground"
               >
-                <Link href="/dashboard">
+                <Link href="/admin_dashboard">
                   <span
                     className={cn(
                       "flex size-4 shrink-0 items-center justify-center rounded-sm text-[9px] font-semibold uppercase",

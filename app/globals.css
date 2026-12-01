@@ -923,14 +923,14 @@
   background-color: rgb(255 255 255 / 0.5);
 }
 
-/* Submit: near-black fill, near-white text. */
+/* Submit: primary fill/text. */
 .signup-page [data-slot="button"][data-variant="default"] {
-  background-color: #191919;
-  color: #fafafa;
+  background-color: var(--primary);
+  color: var(--primary-foreground);
 }
 
 .signup-page [data-slot="button"][data-variant="default"]:hover {
-  background-color: #2b2b2b;
+  background-color: color-mix(in srgb, var(--primary) 88%, transparent);
 }
 
 /* Dark variants (mirror the target's dark: overrides). */
@@ -974,10 +974,10 @@
 }
 
 .dark .signup-page [data-slot="button"][data-variant="default"] {
-  background-color: #e5e5e5;
-  color: #171717;
+  background-color: var(--primary);
+  color: var(--primary-foreground);
 }
 
 .dark .signup-page [data-slot="button"][data-variant="default"]:hover {
-  background-color: #d4d4d4;
+  background-color: color-mix(in srgb, var(--primary) 88%, var(--background));
 }
