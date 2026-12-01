@@ -23,11 +23,16 @@ import {
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 
-type FieldName = "name" | "email" | "password";
+type FieldName = "name" | "email" | "password" | "confirmPassword";
 type FormValues = Record<FieldName, string>;
 type FormErrors = Partial<Record<FieldName, string>>;
 
-const emptyValues: FormValues = { name: "", email: "", password: "" };
+const emptyValues: FormValues = {
+  name: "",
+  email: "",
+  password: "",
+  confirmPassword: "",
+};
 
 function validate(values: FormValues): FormErrors {
   const errors: FormErrors = {};
@@ -46,6 +51,12 @@ function validate(values: FormValues): FormErrors {
     errors.password = "Please enter a password.";
   } else if (values.password.length < 8) {
     errors.password = "Password must be at least 8 characters.";
+  }
+
+  if (!values.confirmPassword) {
+    errors.confirmPassword = "Please confirm your password.";
+  } else if (values.confirmPassword !== values.password) {
+    errors.confirmPassword = "Passwords do not match.";
   }
 
   return errors;
@@ -74,13 +85,7 @@ function GoogleIcon() {
   );
 }
 
-function GitHubIcon() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" className="size-4">
-      <path d="M12 .5a11.5 11.5 0 0 0-3.64 22.4c.58.1.79-.25.79-.55v-2.13c-3.2.7-3.88-1.54-3.88-1.54-.53-1.34-1.29-1.7-1.29-1.7-1.05-.72.08-.7.08-.7 1.17.08 1.78 1.2 1.78 1.2 1.04 1.78 2.72 1.27 3.38.97.1-.75.41-1.27.74-1.56-2.57-.29-5.27-1.29-5.27-5.72 0-1.27.45-2.3 1.19-3.11-.12-.29-.52-1.47.11-3.06 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.77.11 3.06.74.81 1.19 1.84 1.19 3.11 0 4.44-2.7 5.42-5.28 5.71.42.36.79 1.07.79 2.16v3.2c0 .3.21.66.8.55A11.5 11.5 0 0 0 12 .5Z" />
-    </svg>
-  );
-}
+
 
 export function SignupForm() {
   const [values, setValues] = useState<FormValues>(emptyValues);
@@ -162,16 +167,10 @@ export function SignupForm() {
           </CardHeader>
 
           <CardContent className="relative flex flex-col gap-6 px-6">
-            <div className="grid grid-cols-2 gap-3">
-              <Button type="button" variant="outline" className="gap-2">
-                <GoogleIcon />
-                Google
-              </Button>
-              <Button type="button" variant="outline" className="gap-2">
-                <GitHubIcon />
-                GitHub
-              </Button>
-            </div>
+            <Button type="button" variant="outline" className="w-full gap-2">
+              <GoogleIcon />
+              Continue with Google
+            </Button>
 
             <div className="flex items-center gap-3">
               <span
@@ -275,6 +274,36 @@ export function SignupForm() {
                     className="text-xs"
                     errors={
                       errors.password ? [{ message: errors.password }] : undefined
+                    }
+                  />
+                </Field>
+
+                <Field data-invalid={!!errors.confirmPassword}>
+                  <FieldLabel htmlFor="confirmPassword">
+                    Confirm password
+                  </FieldLabel>
+                  <Input
+                    id="confirmPassword"
+                    name="confirmPassword"
+                    type={showPassword ? "text" : "password"}
+                    autoComplete="new-password"
+                    placeholder="Re-enter your password"
+                    value={values.confirmPassword}
+                    onChange={(event) =>
+                      setValue("confirmPassword", event.target.value)
+                    }
+                    aria-invalid={!!errors.confirmPassword}
+                    aria-describedby={
+                      errors.confirmPassword ? "confirmPassword-error" : undefined
+                    }
+                  />
+                  <FieldError
+                    id="confirmPassword-error"
+                    className="text-xs"
+                    errors={
+                      errors.confirmPassword
+                        ? [{ message: errors.confirmPassword }]
+                        : undefined
                     }
                   />
                 </Field>
