@@ -187,13 +187,13 @@
   --chart-4: var(--tf-yellow-500);
   --chart-5: var(--tf-neutral-400);
   --radius: 0.75rem;
-  --sidebar: var(--tf-neutral-1000);
+  --sidebar: var(--tf-purple-1000);
   --sidebar-foreground: var(--tf-white);
-  --sidebar-primary: var(--tf-purple-900);
-  --sidebar-primary-foreground: var(--tf-white);
-  --sidebar-accent: var(--tf-neutral-900);
+  --sidebar-primary: var(--tf-white);
+  --sidebar-primary-foreground: var(--tf-purple-1000);
+  --sidebar-accent: var(--tf-purple-900);
   --sidebar-accent-foreground: var(--tf-white);
-  --sidebar-border: var(--tf-neutral-900);
+  --sidebar-border: var(--tf-purple-900);
   --sidebar-ring: var(--tf-purple-400);
 }
 
