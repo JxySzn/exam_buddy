@@ -436,7 +436,7 @@ export function AdminSidebar() {
   const pathname = usePathname();
 
   return (
-    <Sidebar collapsible="icon" variant="floating" className="bg-sidebar">
+    <Sidebar collapsible="icon" variant="sidebar" className="group-data-[side=left]:border-r-0">
       <AdminSidebarHeader />
       <SidebarContent>
         <FavoritesGroup />
