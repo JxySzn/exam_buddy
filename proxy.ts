@@ -1,25 +1,25 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 import { decrypt, SESSION_COOKIE_NAME } from "@/lib/auth/session";
+import {
+  getHomePath,
+  isPathInArea,
+  protectedPaths,
+  type AppRole,
+} from "@/lib/auth/roles";
 
-const protectedPaths = ["/admin_dashboard", "/users"];
 const authPaths = ["/signin", "/signup"];
 
 function isProtectedPath(pathname: string) {
-  return protectedPaths.some(
-    (path) => pathname === path || pathname.startsWith(`${path}/`),
-  );
+  return isPathInArea(pathname, protectedPaths);
 }
 
 function isAuthPath(pathname: string) {
-  return authPaths.some(
-    (path) => pathname === path || pathname.startsWith(`${path}/`),
-  );
+  return isPathInArea(pathname, authPaths);
 }
 
-function redirectForRole(role: "admin" | "student", request: NextRequest) {
-  const destination = role === "admin" ? "/admin_dashboard" : "/exams";
-  return NextResponse.redirect(new URL(destination, request.url));
+function redirectForRole(role: AppRole, request: NextRequest) {
+  return NextResponse.redirect(new URL(getHomePath(role), request.url));
 }
 
 export async function proxy(request: NextRequest) {

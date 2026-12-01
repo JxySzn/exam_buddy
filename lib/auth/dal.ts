@@ -6,6 +6,7 @@ import { cache } from "react";
 
 import { db } from "@/db";
 import { users } from "@/db/schema";
+import { getHomePath } from "./roles";
 import { getSession, type SessionPayload } from "./session";
 
 export type SafeUser = {
@@ -56,7 +57,17 @@ export async function requireAdmin(): Promise<SafeUser> {
 
   const user = await getCurrentUser();
   if (user.role !== "admin") {
-    redirect("/exams");
+    redirect(getHomePath(user.role));
+  }
+  return user;
+}
+
+export async function requireStudent(): Promise<SafeUser> {
+  "use cache: private";
+
+  const user = await getCurrentUser();
+  if (user.role !== "student") {
+    redirect(getHomePath(user.role));
   }
   return user;
 }

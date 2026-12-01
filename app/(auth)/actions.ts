@@ -14,6 +14,7 @@ import {
 import { hashPassword, verifyPassword } from "@/lib/auth/password";
 import { createSession, deleteSession } from "@/lib/auth/session";
 import { generateOtpCode, setOtp, verifyOtp } from "@/lib/auth/otp-store";
+import { getHomePath, isPathAllowedForRole } from "@/lib/auth/roles";
 
 function getSafeNextPath(next: FormDataEntryValue | null) {
   if (typeof next !== "string" || !next.startsWith("/") || next.startsWith("//")) {
@@ -25,11 +26,11 @@ function getSafeNextPath(next: FormDataEntryValue | null) {
 
 function getRedirectPath(role: "admin" | "student", next?: FormDataEntryValue | null) {
   const safeNext = getSafeNextPath(next ?? null);
-  if (safeNext) {
+  if (safeNext && isPathAllowedForRole(safeNext, role)) {
     return safeNext;
   }
 
-  return role === "admin" ? "/admin_dashboard" : "/exams";
+  return getHomePath(role);
 }
 
 export async function signup(

@@ -1,3 +1,3 @@
-export default function StudentExamsPage() {
-  return <h1>Student — Exams</h1>;
+export default function StudentDashboardPage() {
+  return <h1>Student — Dashboard</h1>;
 }
