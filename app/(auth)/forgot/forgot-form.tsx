@@ -20,6 +20,7 @@ import {
   FieldLabel,
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { useAuthToasts } from "@/lib/auth/use-auth-toasts";
 
 export function ForgotForm() {
   const router = useRouter();
@@ -27,6 +28,7 @@ export function ForgotForm() {
     sendOtpAction,
     undefined,
   );
+  useAuthToasts(sendState);
 
   useEffect(() => {
     if (sendState?.sent) {
@@ -115,12 +117,6 @@ export function ForgotForm() {
                 </Field>
               </FieldGroup>
             </form>
-
-            {sendState?.error && (
-              <p role="status" className="text-destructive text-center text-xs">
-                {sendState.error}
-              </p>
-            )}
 
             <p className="text-muted-foreground text-center text-sm">
               Remembered your password?{" "}

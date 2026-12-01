@@ -4,8 +4,6 @@ import { useActionState, useState } from "react";
 import Link from "next/link";
 import { Eye, EyeOff, GraduationCap } from "lucide-react";
 
-import { cn } from "cn";
-
 import { signin } from "@/app/(auth)/actions";
 import { Button } from "@/components/ui/button";
 import {
@@ -18,11 +16,11 @@ import {
 import {
   Field,
   FieldDescription,
-  FieldError,
   FieldGroup,
   FieldLabel,
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { useAuthToasts } from "@/lib/auth/use-auth-toasts";
 
 function GoogleIcon() {
   return (
@@ -50,6 +48,7 @@ function GoogleIcon() {
 export function SigninForm({ next }: { next?: string }) {
   const [state, action, pending] = useActionState(signin, undefined);
   const [showPassword, setShowPassword] = useState(false);
+  useAuthToasts(state);
 
   return (
     <div className="signup-page bg-background relative isolate flex min-h-screen flex-col overflow-hidden text-foreground">
@@ -145,12 +144,6 @@ export function SigninForm({ next }: { next?: string }) {
                     autoComplete="email"
                     placeholder="you@company.com"
                     aria-invalid={!!state?.errors?.email}
-                    aria-describedby={state?.errors?.email ? "email-error" : undefined}
-                  />
-                  <FieldError
-                    id="email-error"
-                    className="text-xs"
-                    errors={state?.errors?.email?.map((message) => ({ message }))}
                   />
                 </Field>
 
@@ -164,10 +157,7 @@ export function SigninForm({ next }: { next?: string }) {
                       autoComplete="current-password"
                       placeholder="Enter your password"
                       aria-invalid={!!state?.errors?.password}
-                      aria-describedby={cn(
-                        "password-description",
-                        state?.errors?.password && "password-error",
-                      )}
+                      aria-describedby="password-description"
                       className="pr-11"
                     />
                     <Button
@@ -192,11 +182,6 @@ export function SigninForm({ next }: { next?: string }) {
                   >
                     At least 8 characters.
                   </FieldDescription>
-                  <FieldError
-                    id="password-error"
-                    className="text-xs"
-                    errors={state?.errors?.password?.map((message) => ({ message }))}
-                  />
                 </Field>
 
                 <Field>
@@ -206,12 +191,6 @@ export function SigninForm({ next }: { next?: string }) {
                 </Field>
               </FieldGroup>
             </form>
-
-            {state?.message && (
-              <p role="status" className="text-destructive text-center text-xs">
-                {state.message}
-              </p>
-            )}
 
             <p className="text-muted-foreground text-center text-sm">
               Don&apos;t have an account?{" "}

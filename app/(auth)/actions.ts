@@ -23,17 +23,13 @@ function getSafeNextPath(next: FormDataEntryValue | null) {
   return next;
 }
 
-function redirectByRole(role: "admin" | "student", next?: FormDataEntryValue | null) {
+function getRedirectPath(role: "admin" | "student", next?: FormDataEntryValue | null) {
   const safeNext = getSafeNextPath(next ?? null);
   if (safeNext) {
-    redirect(safeNext);
+    return safeNext;
   }
 
-  if (role === "admin") {
-    redirect("/admin_dashboard");
-  }
-
-  redirect("/exams");
+  return role === "admin" ? "/admin_dashboard" : "/exams";
 }
 
 export async function signup(
@@ -99,7 +95,10 @@ export async function signup(
   }
 
   await createSession(insertedUser.id, insertedUser.role);
-  redirectByRole(insertedUser.role, formData.get("next"));
+  return {
+    success: "Account created. Welcome to exam_buddy!",
+    redirectTo: getRedirectPath(insertedUser.role, formData.get("next")),
+  };
 }
 
 export async function signin(
@@ -144,7 +143,10 @@ export async function signin(
   }
 
   await createSession(user.id, user.role);
-  redirectByRole(user.role, formData.get("next"));
+  return {
+    success: "Signed in successfully.",
+    redirectTo: getRedirectPath(user.role, formData.get("next")),
+  };
 }
 
 export async function signout() {
@@ -154,8 +156,8 @@ export async function signout() {
 
 // --- OTP (Resend) ---
 export type OtpState = {
-  message?: string;
   error?: string;
+  success?: string;
   sent?: boolean;
 } | undefined;
 
@@ -178,7 +180,7 @@ export async function sendOtpAction(
 
   try {
     const resend = new Resend(apiKey);
-    const from = process.env.RESEND_FROM_EMAIL || "onboarding@resend.dev";
+    const from = process.env.RESEND_FROM_EMAIL || "support@exambuddy.app";
     const { error } = await resend.emails.send({
       from,
       to: email,
@@ -188,7 +190,7 @@ export async function sendOtpAction(
     if (error) {
       return { error: error.message || "Failed to send email." };
     }
-    return { sent: true, message: "Code sent. Check your email." };
+    return { sent: true, success: "Code sent. Check your email." };
   } catch {
     return { error: "Failed to send verification email. Please try again." };
   }
@@ -210,5 +212,5 @@ export async function verifyOtpAction(
   if (!result.ok) {
     return { error: result.message };
   }
-  return { message: "Verified successfully." };
+  return { success: "Verified successfully." };
 }

@@ -4,8 +4,6 @@ import { useActionState, useState } from "react";
 import Link from "next/link";
 import { Eye, EyeOff, GraduationCap } from "lucide-react";
 
-import { cn } from "cn";
-
 import { signup } from "@/app/(auth)/actions";
 import { Button } from "@/components/ui/button";
 import {
@@ -18,11 +16,11 @@ import {
 import {
   Field,
   FieldDescription,
-  FieldError,
   FieldGroup,
   FieldLabel,
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { useAuthToasts } from "@/lib/auth/use-auth-toasts";
 
 function GoogleIcon() {
   return (
@@ -50,6 +48,7 @@ function GoogleIcon() {
 export function SignupForm() {
   const [state, action, pending] = useActionState(signup, undefined);
   const [showPassword, setShowPassword] = useState(false);
+  useAuthToasts(state);
 
   return (
     <div className="signup-page bg-background relative isolate flex min-h-screen flex-col overflow-hidden text-foreground">
@@ -143,12 +142,6 @@ export function SignupForm() {
                     autoComplete="name"
                     placeholder="Ada Lovelace"
                     aria-invalid={!!state?.errors?.name}
-                    aria-describedby={state?.errors?.name ? "name-error" : undefined}
-                  />
-                  <FieldError
-                    id="name-error"
-                    className="text-xs"
-                    errors={state?.errors?.name?.map((message) => ({ message }))}
                   />
                 </Field>
 
@@ -161,12 +154,6 @@ export function SignupForm() {
                     autoComplete="email"
                     placeholder="you@company.com"
                     aria-invalid={!!state?.errors?.email}
-                    aria-describedby={state?.errors?.email ? "email-error" : undefined}
-                  />
-                  <FieldError
-                    id="email-error"
-                    className="text-xs"
-                    errors={state?.errors?.email?.map((message) => ({ message }))}
                   />
                 </Field>
 
@@ -180,10 +167,7 @@ export function SignupForm() {
                       autoComplete="new-password"
                       placeholder="Enter your password"
                       aria-invalid={!!state?.errors?.password}
-                      aria-describedby={cn(
-                        "password-description",
-                        state?.errors?.password && "password-error",
-                      )}
+                      aria-describedby="password-description"
                       className="pr-11"
                     />
                     <Button
@@ -208,11 +192,6 @@ export function SignupForm() {
                   >
                     At least 8 characters.
                   </FieldDescription>
-                  <FieldError
-                    id="password-error"
-                    className="text-xs"
-                    errors={state?.errors?.password?.map((message) => ({ message }))}
-                  />
                 </Field>
 
                 <Field data-invalid={!!state?.errors?.confirmPassword}>
@@ -226,18 +205,6 @@ export function SignupForm() {
                     autoComplete="new-password"
                     placeholder="Re-enter your password"
                     aria-invalid={!!state?.errors?.confirmPassword}
-                    aria-describedby={
-                      state?.errors?.confirmPassword
-                        ? "confirmPassword-error"
-                        : undefined
-                    }
-                  />
-                  <FieldError
-                    id="confirmPassword-error"
-                    className="text-xs"
-                    errors={state?.errors?.confirmPassword?.map((message) => ({
-                      message,
-                    }))}
                   />
                 </Field>
 
@@ -248,12 +215,6 @@ export function SignupForm() {
                 </Field>
               </FieldGroup>
             </form>
-
-            {state?.message && (
-              <p role="status" className="text-destructive text-center text-xs">
-                {state.message}
-              </p>
-            )}
 
             <p className="text-muted-foreground text-center text-sm">
               Already have an account?{" "}

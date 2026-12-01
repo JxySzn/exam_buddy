@@ -36,4 +36,6 @@ export type AuthFormState = {
     confirmPassword?: string[];
   };
   message?: string;
+  success?: string;
+  redirectTo?: string;
 } | undefined;
