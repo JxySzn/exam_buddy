@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useActionState, useState } from "react";
 import Link from "next/link";
 import { Eye, EyeOff, GraduationCap } from "lucide-react";
 
 import { cn } from "cn";
 
+import { signin } from "@/app/(auth)/actions";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -22,30 +23,6 @@ import {
   FieldLabel,
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-
-type FieldName = "email" | "password";
-type FormValues = Record<FieldName, string>;
-type FormErrors = Partial<Record<FieldName, string>>;
-
-const emptyValues: FormValues = { email: "", password: "" };
-
-function validate(values: FormValues): FormErrors {
-  const errors: FormErrors = {};
-
-  if (!values.email.trim()) {
-    errors.email = "Please enter your email.";
-  } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email.trim())) {
-    errors.email = "Enter a valid email address.";
-  }
-
-  if (!values.password) {
-    errors.password = "Please enter your password.";
-  } else if (values.password.length < 8) {
-    errors.password = "Password must be at least 8 characters.";
-  }
-
-  return errors;
-}
 
 function GoogleIcon() {
   return (
@@ -70,30 +47,9 @@ function GoogleIcon() {
   );
 }
 
-
-
-export function SigninForm() {
-  const [values, setValues] = useState<FormValues>(emptyValues);
-  const [errors, setErrors] = useState<FormErrors>({});
+export function SigninForm({ next }: { next?: string }) {
+  const [state, action, pending] = useActionState(signin, undefined);
   const [showPassword, setShowPassword] = useState(false);
-  const [submitted, setSubmitted] = useState(false);
-
-  const setValue = (field: FieldName, value: string) => {
-    setValues((current) => ({ ...current, [field]: value }));
-    if (errors[field]) {
-      setErrors((current) => ({ ...current, [field]: undefined }));
-    }
-    if (submitted) {
-      setSubmitted(false);
-    }
-  };
-
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const nextErrors = validate(values);
-    setErrors(nextErrors);
-    setSubmitted(Object.keys(nextErrors).length === 0);
-  };
 
   return (
     <div className="signup-page bg-background relative isolate flex min-h-screen flex-col overflow-hidden text-foreground">
@@ -152,7 +108,13 @@ export function SigninForm() {
           </CardHeader>
 
           <CardContent className="relative flex flex-col gap-6 px-6">
-            <Button type="button" variant="outline" className="w-full gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full gap-2"
+              disabled
+              title="Google sign-in is not configured yet"
+            >
               <GoogleIcon />
               Continue with Google
             </Button>
@@ -171,9 +133,10 @@ export function SigninForm() {
               />
             </div>
 
-            <form noValidate onSubmit={handleSubmit} className="space-y-4">
+            <form action={action} noValidate className="space-y-4">
+              <input type="hidden" name="next" value={next ?? ""} />
               <FieldGroup className="gap-4">
-                <Field data-invalid={!!errors.email}>
+                <Field data-invalid={!!state?.errors?.email}>
                   <FieldLabel htmlFor="email">Email</FieldLabel>
                   <Input
                     id="email"
@@ -181,19 +144,17 @@ export function SigninForm() {
                     type="email"
                     autoComplete="email"
                     placeholder="you@company.com"
-                    value={values.email}
-                    onChange={(event) => setValue("email", event.target.value)}
-                    aria-invalid={!!errors.email}
-                    aria-describedby={errors.email ? "email-error" : undefined}
+                    aria-invalid={!!state?.errors?.email}
+                    aria-describedby={state?.errors?.email ? "email-error" : undefined}
                   />
                   <FieldError
                     id="email-error"
                     className="text-xs"
-                    errors={errors.email ? [{ message: errors.email }] : undefined}
+                    errors={state?.errors?.email?.map((message) => ({ message }))}
                   />
                 </Field>
 
-                <Field data-invalid={!!errors.password}>
+                <Field data-invalid={!!state?.errors?.password}>
                   <FieldLabel htmlFor="password">Password</FieldLabel>
                   <div className="relative">
                     <Input
@@ -202,14 +163,10 @@ export function SigninForm() {
                       type={showPassword ? "text" : "password"}
                       autoComplete="current-password"
                       placeholder="Enter your password"
-                      value={values.password}
-                      onChange={(event) =>
-                        setValue("password", event.target.value)
-                      }
-                      aria-invalid={!!errors.password}
+                      aria-invalid={!!state?.errors?.password}
                       aria-describedby={cn(
                         "password-description",
-                        errors.password && "password-error"
+                        state?.errors?.password && "password-error",
                       )}
                       className="pr-11"
                     />
@@ -238,23 +195,21 @@ export function SigninForm() {
                   <FieldError
                     id="password-error"
                     className="text-xs"
-                    errors={
-                      errors.password ? [{ message: errors.password }] : undefined
-                    }
+                    errors={state?.errors?.password?.map((message) => ({ message }))}
                   />
                 </Field>
 
                 <Field>
-                  <Button type="submit" className="w-full">
-                    Sign in
+                  <Button type="submit" className="w-full" disabled={pending}>
+                    {pending ? "Signing in..." : "Sign in"}
                   </Button>
                 </Field>
               </FieldGroup>
             </form>
 
-            {submitted && (
-              <p role="status" className="text-brand text-center text-xs">
-                Looks good — sign-in isn&apos;t connected to a backend yet.
+            {state?.message && (
+              <p role="status" className="text-destructive text-center text-xs">
+                {state.message}
               </p>
             )}
 

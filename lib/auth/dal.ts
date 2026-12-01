@@ -1,0 +1,62 @@
+import "server-only";
+
+import { eq } from "drizzle-orm";
+import { redirect } from "next/navigation";
+import { cache } from "react";
+
+import { db } from "@/db";
+import { users } from "@/db/schema";
+import { getSession, type SessionPayload } from "./session";
+
+export type SafeUser = {
+  id: string;
+  name: string;
+  email: string;
+  role: "admin" | "student";
+};
+
+export const verifySession = cache(async (): Promise<SessionPayload> => {
+  const session = await getSession();
+
+  if (!session?.sub) {
+    redirect("/signin");
+  }
+
+  return session;
+});
+
+export async function getCurrentUser(): Promise<SafeUser> {
+  "use cache: private";
+
+  const session = await getSession();
+  if (!session?.sub) {
+    redirect("/signin");
+  }
+
+  const [user] = await db
+    .select({
+      id: users.id,
+      name: users.name,
+      email: users.email,
+      role: users.role,
+    })
+    .from(users)
+    .where(eq(users.id, session.sub))
+    .limit(1);
+
+  if (!user) {
+    redirect("/signin");
+  }
+
+  return user;
+}
+
+export async function requireAdmin(): Promise<SafeUser> {
+  "use cache: private";
+
+  const user = await getCurrentUser();
+  if (user.role !== "admin") {
+    redirect("/exams");
+  }
+  return user;
+}

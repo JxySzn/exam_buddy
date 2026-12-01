@@ -17,6 +17,7 @@ import {
   ListFilter,
   ListTodo,
   LogIn,
+  LogOut,
   School,
   Settings,
   StickyNote,
@@ -28,7 +29,8 @@ import {
 } from "lucide-react";
 
 import { cn } from "cn";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { signout } from "@/app/(auth)/actions";
+
 import {
   Collapsible,
   CollapsibleContent,
@@ -286,22 +288,23 @@ function AdminSidebarFooter() {
     <SidebarFooter>
       <SidebarMenu>
         <SidebarMenuItem>
-          <SidebarMenuButton size="lg" asChild className="rounded-[6px]">
-            <Link href="/admin_dashboard/settings">
-              <Avatar>
-                <AvatarFallback className="bg-muted text-foreground text-xs font-medium">
-                  AM
-                </AvatarFallback>
-              </Avatar>
+          <form action={signout}>
+            <SidebarMenuButton
+              type="submit"
+              size="lg"
+              className="rounded-[6px] text-muted-foreground w-full"
+            >
+              <span className="bg-muted text-foreground flex size-8 shrink-0 items-center justify-center rounded-[6px]">
+                <LogOut className="size-4" />
+              </span>
               <span className="grid flex-1 text-left leading-tight">
-                <span className="truncate text-sm font-medium">Alex Morgan</span>
+                <span className="truncate text-sm font-medium">Sign out</span>
                 <span className="text-muted-foreground truncate text-xs">
-                  Administrator
+                  End your session
                 </span>
               </span>
-              <ChevronsUpDown className="ml-auto size-4 opacity-70" />
-            </Link>
-          </SidebarMenuButton>
+            </SidebarMenuButton>
+          </form>
         </SidebarMenuItem>
       </SidebarMenu>
     </SidebarFooter>

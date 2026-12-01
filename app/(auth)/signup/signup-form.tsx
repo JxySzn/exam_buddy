@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useActionState, useState } from "react";
 import Link from "next/link";
 import { Eye, EyeOff, GraduationCap } from "lucide-react";
 
 import { cn } from "cn";
 
+import { signup } from "@/app/(auth)/actions";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -22,45 +23,6 @@ import {
   FieldLabel,
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-
-type FieldName = "name" | "email" | "password" | "confirmPassword";
-type FormValues = Record<FieldName, string>;
-type FormErrors = Partial<Record<FieldName, string>>;
-
-const emptyValues: FormValues = {
-  name: "",
-  email: "",
-  password: "",
-  confirmPassword: "",
-};
-
-function validate(values: FormValues): FormErrors {
-  const errors: FormErrors = {};
-
-  if (!values.name.trim()) {
-    errors.name = "Please enter your full name.";
-  }
-
-  if (!values.email.trim()) {
-    errors.email = "Please enter your work email.";
-  } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email.trim())) {
-    errors.email = "Enter a valid email address.";
-  }
-
-  if (!values.password) {
-    errors.password = "Please enter a password.";
-  } else if (values.password.length < 8) {
-    errors.password = "Password must be at least 8 characters.";
-  }
-
-  if (!values.confirmPassword) {
-    errors.confirmPassword = "Please confirm your password.";
-  } else if (values.confirmPassword !== values.password) {
-    errors.confirmPassword = "Passwords do not match.";
-  }
-
-  return errors;
-}
 
 function GoogleIcon() {
   return (
@@ -85,30 +47,9 @@ function GoogleIcon() {
   );
 }
 
-
-
 export function SignupForm() {
-  const [values, setValues] = useState<FormValues>(emptyValues);
-  const [errors, setErrors] = useState<FormErrors>({});
+  const [state, action, pending] = useActionState(signup, undefined);
   const [showPassword, setShowPassword] = useState(false);
-  const [submitted, setSubmitted] = useState(false);
-
-  const setValue = (field: FieldName, value: string) => {
-    setValues((current) => ({ ...current, [field]: value }));
-    if (errors[field]) {
-      setErrors((current) => ({ ...current, [field]: undefined }));
-    }
-    if (submitted) {
-      setSubmitted(false);
-    }
-  };
-
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const nextErrors = validate(values);
-    setErrors(nextErrors);
-    setSubmitted(Object.keys(nextErrors).length === 0);
-  };
 
   return (
     <div className="signup-page bg-background relative isolate flex min-h-screen flex-col overflow-hidden text-foreground">
@@ -167,7 +108,13 @@ export function SignupForm() {
           </CardHeader>
 
           <CardContent className="relative flex flex-col gap-6 px-6">
-            <Button type="button" variant="outline" className="w-full gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full gap-2"
+              disabled
+              title="Google sign-in is not configured yet"
+            >
               <GoogleIcon />
               Continue with Google
             </Button>
@@ -186,28 +133,26 @@ export function SignupForm() {
               />
             </div>
 
-            <form noValidate onSubmit={handleSubmit} className="space-y-4">
+            <form action={action} noValidate className="space-y-4">
               <FieldGroup className="gap-4">
-                <Field data-invalid={!!errors.name}>
+                <Field data-invalid={!!state?.errors?.name}>
                   <FieldLabel htmlFor="name">Full name</FieldLabel>
                   <Input
                     id="name"
                     name="name"
                     autoComplete="name"
                     placeholder="Ada Lovelace"
-                    value={values.name}
-                    onChange={(event) => setValue("name", event.target.value)}
-                    aria-invalid={!!errors.name}
-                    aria-describedby={errors.name ? "name-error" : undefined}
+                    aria-invalid={!!state?.errors?.name}
+                    aria-describedby={state?.errors?.name ? "name-error" : undefined}
                   />
                   <FieldError
                     id="name-error"
                     className="text-xs"
-                    errors={errors.name ? [{ message: errors.name }] : undefined}
+                    errors={state?.errors?.name?.map((message) => ({ message }))}
                   />
                 </Field>
 
-                <Field data-invalid={!!errors.email}>
+                <Field data-invalid={!!state?.errors?.email}>
                   <FieldLabel htmlFor="email">Work email</FieldLabel>
                   <Input
                     id="email"
@@ -215,19 +160,17 @@ export function SignupForm() {
                     type="email"
                     autoComplete="email"
                     placeholder="you@company.com"
-                    value={values.email}
-                    onChange={(event) => setValue("email", event.target.value)}
-                    aria-invalid={!!errors.email}
-                    aria-describedby={errors.email ? "email-error" : undefined}
+                    aria-invalid={!!state?.errors?.email}
+                    aria-describedby={state?.errors?.email ? "email-error" : undefined}
                   />
                   <FieldError
                     id="email-error"
                     className="text-xs"
-                    errors={errors.email ? [{ message: errors.email }] : undefined}
+                    errors={state?.errors?.email?.map((message) => ({ message }))}
                   />
                 </Field>
 
-                <Field data-invalid={!!errors.password}>
+                <Field data-invalid={!!state?.errors?.password}>
                   <FieldLabel htmlFor="password">Password</FieldLabel>
                   <div className="relative">
                     <Input
@@ -236,14 +179,10 @@ export function SignupForm() {
                       type={showPassword ? "text" : "password"}
                       autoComplete="new-password"
                       placeholder="Enter your password"
-                      value={values.password}
-                      onChange={(event) =>
-                        setValue("password", event.target.value)
-                      }
-                      aria-invalid={!!errors.password}
+                      aria-invalid={!!state?.errors?.password}
                       aria-describedby={cn(
                         "password-description",
-                        errors.password && "password-error"
+                        state?.errors?.password && "password-error",
                       )}
                       className="pr-11"
                     />
@@ -272,13 +211,11 @@ export function SignupForm() {
                   <FieldError
                     id="password-error"
                     className="text-xs"
-                    errors={
-                      errors.password ? [{ message: errors.password }] : undefined
-                    }
+                    errors={state?.errors?.password?.map((message) => ({ message }))}
                   />
                 </Field>
 
-                <Field data-invalid={!!errors.confirmPassword}>
+                <Field data-invalid={!!state?.errors?.confirmPassword}>
                   <FieldLabel htmlFor="confirmPassword">
                     Confirm password
                   </FieldLabel>
@@ -288,37 +225,33 @@ export function SignupForm() {
                     type={showPassword ? "text" : "password"}
                     autoComplete="new-password"
                     placeholder="Re-enter your password"
-                    value={values.confirmPassword}
-                    onChange={(event) =>
-                      setValue("confirmPassword", event.target.value)
-                    }
-                    aria-invalid={!!errors.confirmPassword}
+                    aria-invalid={!!state?.errors?.confirmPassword}
                     aria-describedby={
-                      errors.confirmPassword ? "confirmPassword-error" : undefined
+                      state?.errors?.confirmPassword
+                        ? "confirmPassword-error"
+                        : undefined
                     }
                   />
                   <FieldError
                     id="confirmPassword-error"
                     className="text-xs"
-                    errors={
-                      errors.confirmPassword
-                        ? [{ message: errors.confirmPassword }]
-                        : undefined
-                    }
+                    errors={state?.errors?.confirmPassword?.map((message) => ({
+                      message,
+                    }))}
                   />
                 </Field>
 
                 <Field>
-                  <Button type="submit" className="w-full">
-                    Create account
+                  <Button type="submit" className="w-full" disabled={pending}>
+                    {pending ? "Creating account..." : "Create account"}
                   </Button>
                 </Field>
               </FieldGroup>
             </form>
 
-            {submitted && (
-              <p role="status" className="text-brand text-center text-xs">
-                Looks good — signup isn&apos;t connected to a backend yet.
+            {state?.message && (
+              <p role="status" className="text-destructive text-center text-xs">
+                {state.message}
               </p>
             )}
 
