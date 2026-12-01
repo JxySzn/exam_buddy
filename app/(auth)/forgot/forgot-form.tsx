@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect } from "react";
+import { useActionState, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { GraduationCap } from "lucide-react";
@@ -20,26 +20,20 @@ import {
   FieldLabel,
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { useAuthToasts } from "@/lib/auth/use-auth-toasts";
 
 export function ForgotForm() {
   const router = useRouter();
+  const [email, setEmail] = useState("");
   const [sendState, sendAction, sendPending] = useActionState<OtpState, FormData>(
     sendOtpAction,
     undefined,
   );
-  useAuthToasts(sendState);
 
   useEffect(() => {
-    if (sendState?.sent) {
-      const form = document.getElementById("forgot-form") as HTMLFormElement | null;
-      const emailInput = form?.querySelector<HTMLInputElement>('input[name="email"]');
-      const email = emailInput?.value || "";
-      if (email) {
-        router.push(`/otp?email=${encodeURIComponent(email)}`);
-      }
+    if (sendState?.sent && email) {
+      router.push(`/otp?email=${encodeURIComponent(email)}`);
     }
-  }, [sendState?.sent, router]);
+  }, [sendState?.sent, email, router]);
 
   return (
     <div className="signup-page bg-background relative isolate flex min-h-screen flex-col overflow-hidden text-foreground">
@@ -108,6 +102,8 @@ export function ForgotForm() {
                     type="email"
                     autoComplete="email"
                     placeholder="you@company.com"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
                   />
                 </Field>
                 <Field>
@@ -117,6 +113,12 @@ export function ForgotForm() {
                 </Field>
               </FieldGroup>
             </form>
+
+            {sendState?.error && (
+              <p role="status" className="text-destructive text-center text-xs">
+                {sendState.error}
+              </p>
+            )}
 
             <p className="text-muted-foreground text-center text-sm">
               Remembered your password?{" "}

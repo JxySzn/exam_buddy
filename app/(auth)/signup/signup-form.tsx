@@ -48,6 +48,7 @@ function GoogleIcon() {
 export function SignupForm() {
   const [state, action, pending] = useActionState(signup, undefined);
   const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   useAuthToasts(state);
 
   return (
@@ -198,14 +199,38 @@ export function SignupForm() {
                   <FieldLabel htmlFor="confirmPassword">
                     Confirm password
                   </FieldLabel>
-                  <Input
-                    id="confirmPassword"
-                    name="confirmPassword"
-                    type={showPassword ? "text" : "password"}
-                    autoComplete="new-password"
-                    placeholder="Re-enter your password"
-                    aria-invalid={!!state?.errors?.confirmPassword}
-                  />
+                  <div className="relative">
+                    <Input
+                      id="confirmPassword"
+                      name="confirmPassword"
+                      type={showConfirmPassword ? "text" : "password"}
+                      autoComplete="new-password"
+                      placeholder="Re-enter your password"
+                      aria-invalid={!!state?.errors?.confirmPassword}
+                      className="pr-11"
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      onClick={() =>
+                        setShowConfirmPassword((visible) => !visible)
+                      }
+                      aria-label={
+                        showConfirmPassword
+                          ? "Hide confirm password"
+                          : "Show confirm password"
+                      }
+                      aria-pressed={showConfirmPassword}
+                      className="text-muted-foreground hover:text-foreground absolute inset-y-0 right-0 h-full w-11 rounded-l-none hover:bg-transparent dark:hover:bg-transparent"
+                    >
+                      {showConfirmPassword ? (
+                        <EyeOff aria-hidden="true" />
+                      ) : (
+                        <Eye aria-hidden="true" />
+                      )}
+                    </Button>
+                  </div>
                 </Field>
 
                 <Field>
