@@ -2,6 +2,7 @@
 
 import { eq } from "drizzle-orm";
 import { redirect } from "next/navigation";
+import { Resend } from "resend";
 
 import { db } from "@/db";
 import { users } from "@/db/schema";
@@ -12,6 +13,7 @@ import {
 } from "@/lib/auth/definitions";
 import { hashPassword, verifyPassword } from "@/lib/auth/password";
 import { createSession, deleteSession } from "@/lib/auth/session";
+import { generateOtpCode, setOtp, verifyOtp } from "@/lib/auth/otp-store";
 
 function getSafeNextPath(next: FormDataEntryValue | null) {
   if (typeof next !== "string" || !next.startsWith("/") || next.startsWith("//")) {
@@ -148,4 +150,65 @@ export async function signin(
 export async function signout() {
   await deleteSession();
   redirect("/signin");
+}
+
+// --- OTP (Resend) ---
+export type OtpState = {
+  message?: string;
+  error?: string;
+  sent?: boolean;
+} | undefined;
+
+export async function sendOtpAction(
+  _state: OtpState,
+  formData: FormData,
+): Promise<OtpState> {
+  const email = String(formData.get("email") || "").trim().toLowerCase();
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return { error: "Please enter a valid email address." };
+  }
+
+  const apiKey = process.env.RESEND_API_KEY;
+  if (!apiKey) {
+    return { error: "RESEND_API_KEY is not configured on the server." };
+  }
+
+  const code = generateOtpCode();
+  setOtp(email, code);
+
+  try {
+    const resend = new Resend(apiKey);
+    const from = process.env.RESEND_FROM_EMAIL || "onboarding@resend.dev";
+    const { error } = await resend.emails.send({
+      from,
+      to: email,
+      subject: "Your exam_buddy verification code",
+      html: `<p>Your verification code is: <strong>${code}</strong></p><p>This code expires in 10 minutes.</p>`,
+    });
+    if (error) {
+      return { error: error.message || "Failed to send email." };
+    }
+    return { sent: true, message: "Code sent. Check your email." };
+  } catch {
+    return { error: "Failed to send verification email. Please try again." };
+  }
+}
+
+export async function verifyOtpAction(
+  _state: OtpState,
+  formData: FormData,
+): Promise<OtpState> {
+  const email = String(formData.get("email") || "").trim().toLowerCase();
+  const code = String(formData.get("code") || "").trim();
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return { error: "Please enter a valid email address." };
+  }
+  if (!code || code.length < 4) {
+    return { error: "Please enter the verification code." };
+  }
+  const result = verifyOtp(email, code);
+  if (!result.ok) {
+    return { error: result.message };
+  }
+  return { message: "Verified successfully." };
 }
