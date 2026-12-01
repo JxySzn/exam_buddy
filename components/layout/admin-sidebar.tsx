@@ -189,7 +189,7 @@ const navGroups: NavGroup[] = [
       {
         title: "Table",
         icon: Table2,
-        iconClassName: "text-muted-foreground",
+        iconClassName: "text-sidebar-foreground/70",
         children: [
           { title: "Students", href: "/admin_dashboard/students" },
           { title: "Exams", href: "/admin_dashboard/exams" },
@@ -198,7 +198,7 @@ const navGroups: NavGroup[] = [
       {
         title: "Cards",
         icon: Kanban,
-        iconClassName: "text-muted-foreground",
+        iconClassName: "text-sidebar-foreground/70",
         children: [
           { title: "Students", href: "/admin_dashboard/students" },
           { title: "Exams", href: "/admin_dashboard/exams" },
@@ -207,13 +207,13 @@ const navGroups: NavGroup[] = [
       {
         title: "Grid",
         icon: LayoutGrid,
-        iconClassName: "text-muted-foreground",
+        iconClassName: "text-sidebar-foreground/70",
         children: [{ title: "Subjects", href: "/admin_dashboard/subjects" }],
       },
       {
         title: "Calendar",
         icon: CalendarDays,
-        iconClassName: "text-muted-foreground",
+        iconClassName: "text-sidebar-foreground/70",
         children: [
           { title: "Schedule", href: "/admin_dashboard/calendar/schedule" },
           { title: "Deadlines", href: "/admin_dashboard/calendar/deadlines" },
@@ -228,12 +228,12 @@ const navGroups: NavGroup[] = [
         title: "Settings",
         href: "/admin_dashboard/settings",
         icon: Settings,
-        iconClassName: "text-muted-foreground",
+        iconClassName: "text-sidebar-foreground/70",
       },
       {
         title: "Auth",
         icon: LogIn,
-        iconClassName: "text-muted-foreground",
+        iconClassName: "text-sidebar-foreground/70",
         children: [
           { title: "Sign in", href: "/signin" },
           { title: "Sign up", href: "/signup" },
@@ -243,7 +243,7 @@ const navGroups: NavGroup[] = [
         title: "Help center",
         href: "https://ui.shadcn.com",
         icon: LayoutPanelTop,
-        iconClassName: "text-muted-foreground",
+        iconClassName: "text-sidebar-foreground/70",
         external: true,
       },
     ],
@@ -270,7 +270,7 @@ function AdminSidebarHeader() {
                 <span className="truncate text-sm font-semibold">
                   Exam Buddy
                 </span>
-                <span className="text-muted-foreground truncate text-xs">
+                <span className="text-sidebar-foreground/70 truncate text-xs">
                   Admin workspace
                 </span>
               </span>
@@ -292,14 +292,14 @@ function AdminSidebarFooter() {
             <SidebarMenuButton
               type="submit"
               size="lg"
-              className="rounded-[6px] text-muted-foreground w-full"
+              className="rounded-[6px] text-sidebar-foreground/70 w-full"
             >
               <span className="bg-muted text-foreground flex size-8 shrink-0 items-center justify-center rounded-[6px]">
                 <LogOut className="size-4" />
               </span>
               <span className="grid flex-1 text-left leading-tight">
                 <span className="truncate text-sm font-medium">Sign out</span>
-                <span className="text-muted-foreground truncate text-xs">
+                <span className="text-sidebar-foreground/70 truncate text-xs">
                   End your session
                 </span>
               </span>
@@ -323,7 +323,7 @@ function FavoritesGroup() {
             <SidebarMenuItem key={favorite.title}>
               <SidebarMenuButton
                 asChild
-                className="rounded-[6px] text-muted-foreground"
+                className="rounded-[6px] text-sidebar-foreground/70"
               >
                 <Link href="/admin_dashboard">
                   <span
@@ -335,7 +335,7 @@ function FavoritesGroup() {
                     {favorite.letter}
                   </span>
                   <span>{favorite.title}</span>
-                  <span className="text-muted-foreground ml-auto text-xs">
+                  <span className="text-sidebar-foreground/70 ml-auto text-xs">
                     {favorite.type}
                   </span>
                 </Link>
@@ -371,7 +371,7 @@ function NavGroup({ group, pathname }: { group: NavGroup; pathname: string }) {
                     <CollapsibleTrigger asChild>
                       <SidebarMenuButton
                         tooltip={item.title}
-                        className="rounded-[6px] text-muted-foreground"
+                        className="rounded-[6px] text-sidebar-foreground/70"
                       >
                         <Icon
                           className={cn("shrink-0", item.iconClassName)}
@@ -407,7 +407,7 @@ function NavGroup({ group, pathname }: { group: NavGroup; pathname: string }) {
                   tooltip={item.title}
                   className={cn(
                     "rounded-[6px]",
-                    !active && "text-muted-foreground"
+                    !active && "text-sidebar-foreground/70"
                   )}
                 >
                   <Link

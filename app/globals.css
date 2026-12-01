@@ -169,8 +169,8 @@
   --card-foreground: var(--tf-foreground);
   --popover: var(--tf-surface-raised);
   --popover-foreground: var(--tf-foreground);
-  --primary: var(--tf-neutral-1000);
-  --primary-foreground: var(--tf-neutral-25);
+  --primary: var(--tf-purple-900);
+  --primary-foreground: var(--tf-white);
   --secondary: var(--tf-neutral-50);
   --secondary-foreground: var(--tf-neutral-1000);
   --muted: var(--tf-neutral-50);
@@ -187,14 +187,14 @@
   --chart-4: var(--tf-yellow-500);
   --chart-5: var(--tf-neutral-400);
   --radius: 0.75rem;
-  --sidebar: var(--tf-neutral-50);
-  --sidebar-foreground: var(--tf-neutral-1000);
-  --sidebar-primary: var(--tf-neutral-1000);
-  --sidebar-primary-foreground: var(--tf-neutral-25);
-  --sidebar-accent: var(--tf-purple-100);
-  --sidebar-accent-foreground: var(--tf-purple-800);
-  --sidebar-border: var(--tf-neutral-200);
-  --sidebar-ring: var(--tf-purple-600);
+  --sidebar: var(--tf-neutral-1000);
+  --sidebar-foreground: var(--tf-white);
+  --sidebar-primary: var(--tf-purple-900);
+  --sidebar-primary-foreground: var(--tf-white);
+  --sidebar-accent: var(--tf-neutral-900);
+  --sidebar-accent-foreground: var(--tf-white);
+  --sidebar-border: var(--tf-neutral-900);
+  --sidebar-ring: var(--tf-purple-400);
 }
 
 /* Typeform's breakpoint: the type scale collapses at 991px. */
