@@ -215,227 +215,232 @@ export function UsersTable({
   }
 
   return (
-    <Card>
-      <CardHeader className="border-b">
-        <CardTitle>All users</CardTitle>
-        <CardDescription>
-          {filtered.length} of {users.length}{" "}
-          {users.length === 1 ? "account" : "accounts"}
-        </CardDescription>
-      </CardHeader>
-
-      <CardContent className="flex flex-col gap-4">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex flex-1 flex-col gap-2 sm:flex-row sm:items-center">
-            <InputGroup className="w-full sm:max-w-xs">
-              <InputGroupAddon>
-                <Search />
+    <div className="flex flex-col gap-4">
+      {/* Toolbar sits above the table, not inside it. */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-1 flex-col gap-2 sm:flex-row sm:items-center">
+          <InputGroup className="w-full sm:max-w-xs">
+            <InputGroupAddon>
+              <Search />
+            </InputGroupAddon>
+            <InputGroupInput
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Search by name or email"
+              aria-label="Search users"
+            />
+            {query.length > 0 && (
+              <InputGroupAddon align="inline-end">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  onClick={() => setQuery("")}
+                  aria-label="Clear search"
+                >
+                  <X />
+                </Button>
               </InputGroupAddon>
-              <InputGroupInput
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder="Search by name or email"
-                aria-label="Search users"
-              />
-              {query.length > 0 && (
-                <InputGroupAddon align="inline-end">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-xs"
-                    onClick={() => setQuery("")}
-                    aria-label="Clear search"
-                  >
-                    <X />
-                  </Button>
-                </InputGroupAddon>
-              )}
-            </InputGroup>
+            )}
+          </InputGroup>
 
-            <Select
-              value={roleFilter}
-              onValueChange={(value) => setRoleFilter(value as RoleFilter)}
+          <Select
+            value={roleFilter}
+            onValueChange={(value) => setRoleFilter(value as RoleFilter)}
+          >
+            <SelectTrigger
+              size="default"
+              className="w-full sm:w-[150px]"
+              aria-label="Filter by role"
             >
-              <SelectTrigger
-                size="default"
-                className="w-full sm:w-[150px]"
-                aria-label="Filter by role"
-              >
-                <SelectValue placeholder="All roles" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All roles</SelectItem>
-                <SelectItem value="admin">Admins</SelectItem>
-                <SelectItem value="student">Students</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-
-          {selectedIds.size > 0 && (
-            <div className="flex items-center gap-2">
-              <span className="text-muted-foreground text-sm whitespace-nowrap">
-                {selectedIds.size} selected
-              </span>
-              <Button
-                variant="destructive"
-                size="sm"
-                onClick={() => setBulkDeleteOpen(true)}
-                disabled={isPending}
-              >
-                <Trash2 data-icon="inline-start" />
-                Delete selected
-              </Button>
-            </div>
-          )}
+              <SelectValue placeholder="All roles" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All roles</SelectItem>
+              <SelectItem value="admin">Admins</SelectItem>
+              <SelectItem value="student">Students</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
 
-        {filtered.length === 0 ? (
-          <Empty className="border">
-            <EmptyHeader>
-              <EmptyMedia variant="icon">
-                <Users />
-              </EmptyMedia>
-              <EmptyTitle>No users found</EmptyTitle>
-              <EmptyDescription>
-                {users.length === 0
-                  ? "There are no accounts in your workspace yet."
-                  : "Try a different search term or role filter."}
-              </EmptyDescription>
-            </EmptyHeader>
-          </Empty>
-        ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead className="w-10">
-                  <Checkbox
-                    aria-label="Select all visible users"
-                    checked={
-                      allVisibleSelected
-                        ? true
-                        : someVisibleSelected
-                          ? "indeterminate"
-                          : false
-                    }
-                    onCheckedChange={(checked) => toggleAll(checked === true)}
-                  />
-                </TableHead>
-                <TableHead>User</TableHead>
-                <TableHead>Role</TableHead>
-                <TableHead>Joined</TableHead>
-                <TableHead className="w-10 text-right">
-                  <span className="sr-only">Actions</span>
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {filtered.map((user) => {
-                const isSelf = user.id === currentUserId;
-                const nextRole: AdminUserRow["role"] =
-                  user.role === "admin" ? "student" : "admin";
-
-                return (
-                  <TableRow
-                    key={user.id}
-                    data-state={selectedIds.has(user.id) ? "selected" : undefined}
-                  >
-                    <TableCell>
-                      <Checkbox
-                        aria-label={`Select ${user.name}`}
-                        checked={selectedIds.has(user.id)}
-                        onCheckedChange={(checked) =>
-                          toggleOne(user.id, checked === true)
-                        }
-                      />
-                    </TableCell>
-
-                    <TableCell>
-                      <div className="flex items-center gap-3">
-                        <Avatar size="sm">
-                          <AvatarFallback>
-                            {getInitials(user.name)}
-                          </AvatarFallback>
-                        </Avatar>
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2">
-                            <span className="truncate font-medium">
-                              {user.name}
-                            </span>
-                            {isSelf && (
-                              <span className="bg-muted text-muted-foreground rounded-full px-1.5 py-0.5 text-[10px] font-medium">
-                                You
-                              </span>
-                            )}
-                          </div>
-                          <span className="text-muted-foreground block truncate text-xs">
-                            {user.email}
-                          </span>
-                        </div>
-                      </div>
-                    </TableCell>
-
-                    <TableCell>
-                      <span
-                        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${roleBadgeClassName(user.role)}`}
-                      >
-                        {user.role === "admin" ? (
-                          <ShieldCheck className="size-3" />
-                        ) : (
-                          <UserRound className="size-3" />
-                        )}
-                        {user.role === "admin" ? "Admin" : "Student"}
-                      </span>
-                    </TableCell>
-
-                    <TableCell className="text-muted-foreground">
-                      {user.joined}
-                    </TableCell>
-
-                    <TableCell className="text-right">
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button
-                            variant="ghost"
-                            size="icon-sm"
-                            aria-label={`Open actions for ${user.name}`}
-                          >
-                            <MoreHorizontal />
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="w-44">
-                          <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                          <DropdownMenuItem
-                            disabled={isSelf || isPending}
-                            onSelect={() => handleRoleChange(user, nextRole)}
-                          >
-                            {nextRole === "admin" ? (
-                              <ShieldCheck />
-                            ) : (
-                              <UserRound />
-                            )}
-                            {nextRole === "admin"
-                              ? "Make admin"
-                              : "Make student"}
-                          </DropdownMenuItem>
-                          <DropdownMenuSeparator />
-                          <DropdownMenuItem
-                            variant="destructive"
-                            disabled={isSelf || isPending}
-                            onSelect={() => setDeleteTarget(user)}
-                          >
-                            <Trash2 />
-                            Delete account
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
+        {selectedIds.size > 0 && (
+          <div className="flex items-center gap-2">
+            <span className="text-muted-foreground text-sm whitespace-nowrap">
+              {selectedIds.size} selected
+            </span>
+            <Button
+              variant="destructive"
+              size="sm"
+              onClick={() => setBulkDeleteOpen(true)}
+              disabled={isPending}
+            >
+              <Trash2 data-icon="inline-start" />
+              Delete selected
+            </Button>
+          </div>
         )}
-      </CardContent>
+      </div>
+
+      <Card>
+        <CardHeader className="border-b">
+          <CardTitle>All users</CardTitle>
+          <CardDescription>
+            {filtered.length} of {users.length}{" "}
+            {users.length === 1 ? "account" : "accounts"}
+          </CardDescription>
+        </CardHeader>
+
+        <CardContent>
+          {filtered.length === 0 ? (
+            <Empty className="border">
+              <EmptyHeader>
+                <EmptyMedia variant="icon">
+                  <Users />
+                </EmptyMedia>
+                <EmptyTitle>No users found</EmptyTitle>
+                <EmptyDescription>
+                  {users.length === 0
+                    ? "There are no accounts in your workspace yet."
+                    : "Try a different search term or role filter."}
+                </EmptyDescription>
+              </EmptyHeader>
+            </Empty>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="w-10">
+                    <Checkbox
+                      aria-label="Select all visible users"
+                      checked={
+                        allVisibleSelected
+                          ? true
+                          : someVisibleSelected
+                            ? "indeterminate"
+                            : false
+                      }
+                      onCheckedChange={(checked) => toggleAll(checked === true)}
+                    />
+                  </TableHead>
+                  <TableHead>User</TableHead>
+                  <TableHead>Role</TableHead>
+                  <TableHead>Joined</TableHead>
+                  <TableHead className="w-10 text-right">
+                    <span className="sr-only">Actions</span>
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {filtered.map((user) => {
+                  const isSelf = user.id === currentUserId;
+                  const nextRole: AdminUserRow["role"] =
+                    user.role === "admin" ? "student" : "admin";
+
+                  return (
+                    <TableRow
+                      key={user.id}
+                      data-state={
+                        selectedIds.has(user.id) ? "selected" : undefined
+                      }
+                    >
+                      <TableCell>
+                        <Checkbox
+                          aria-label={`Select ${user.name}`}
+                          checked={selectedIds.has(user.id)}
+                          onCheckedChange={(checked) =>
+                            toggleOne(user.id, checked === true)
+                          }
+                        />
+                      </TableCell>
+
+                      <TableCell>
+                        <div className="flex items-center gap-3">
+                          <Avatar size="sm">
+                            <AvatarFallback>
+                              {getInitials(user.name)}
+                            </AvatarFallback>
+                          </Avatar>
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2">
+                              <span className="truncate font-medium">
+                                {user.name}
+                              </span>
+                              {isSelf && (
+                                <span className="bg-muted text-muted-foreground rounded-full px-1.5 py-0.5 text-[10px] font-medium">
+                                  You
+                                </span>
+                              )}
+                            </div>
+                            <span className="text-muted-foreground block truncate text-xs">
+                              {user.email}
+                            </span>
+                          </div>
+                        </div>
+                      </TableCell>
+
+                      <TableCell>
+                        <span
+                          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${roleBadgeClassName(user.role)}`}
+                        >
+                          {user.role === "admin" ? (
+                            <ShieldCheck className="size-3" />
+                          ) : (
+                            <UserRound className="size-3" />
+                          )}
+                          {user.role === "admin" ? "Admin" : "Student"}
+                        </span>
+                      </TableCell>
+
+                      <TableCell className="text-muted-foreground">
+                        {user.joined}
+                      </TableCell>
+
+                      <TableCell className="text-right">
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button
+                              variant="ghost"
+                              size="icon-sm"
+                              aria-label={`Open actions for ${user.name}`}
+                            >
+                              <MoreHorizontal />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end" className="w-44">
+                            <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                            <DropdownMenuItem
+                              disabled={isSelf || isPending}
+                              onSelect={() => handleRoleChange(user, nextRole)}
+                            >
+                              {nextRole === "admin" ? (
+                                <ShieldCheck />
+                              ) : (
+                                <UserRound />
+                              )}
+                              {nextRole === "admin"
+                                ? "Make admin"
+                                : "Make student"}
+                            </DropdownMenuItem>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem
+                              variant="destructive"
+                              disabled={isSelf || isPending}
+                              onSelect={() => setDeleteTarget(user)}
+                            >
+                              <Trash2 />
+                              Delete account
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
 
       <AlertDialog
         open={deleteTarget !== null}
@@ -447,8 +452,8 @@ export function UsersTable({
           <AlertDialogHeader>
             <AlertDialogTitle>Delete account?</AlertDialogTitle>
             <AlertDialogDescription>
-              This permanently removes {deleteTarget?.name} ({deleteTarget?.email}
-              ) and cannot be undone.
+              This permanently removes {deleteTarget?.name} (
+              {deleteTarget?.email}) and cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -497,6 +502,6 @@ export function UsersTable({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </Card>
+    </div>
   );
 }
