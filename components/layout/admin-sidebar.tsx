@@ -3,21 +3,17 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  CalendarDays,
   ChartLine,
   ChevronRight,
   ChevronsUpDown,
   ExternalLink,
   FileQuestion,
   GraduationCap,
-  Kanban,
-  LayoutGrid,
   LayoutPanelTop,
   ListFilter,
   LogIn,
   LogOut,
   Settings,
-  Table2,
   TrendingUp,
   UserCog,
   type LucideIcon,
@@ -100,44 +96,6 @@ const navGroups: NavGroup[] = [
         href: "/admin_dashboard/users",
         icon: UserCog,
         iconClassName: "text-brand",
-      },
-    ],
-  },
-  {
-    label: "Views",
-    items: [
-      {
-        title: "Table",
-        icon: Table2,
-        iconClassName: "text-sidebar-foreground/70",
-        children: [
-          { title: "Students", href: "/admin_dashboard/students" },
-          { title: "Exams", href: "/admin_dashboard/exams" },
-        ],
-      },
-      {
-        title: "Cards",
-        icon: Kanban,
-        iconClassName: "text-sidebar-foreground/70",
-        children: [
-          { title: "Students", href: "/admin_dashboard/students" },
-          { title: "Exams", href: "/admin_dashboard/exams" },
-        ],
-      },
-      {
-        title: "Grid",
-        icon: LayoutGrid,
-        iconClassName: "text-sidebar-foreground/70",
-        children: [{ title: "Subjects", href: "/admin_dashboard/subjects" }],
-      },
-      {
-        title: "Calendar",
-        icon: CalendarDays,
-        iconClassName: "text-sidebar-foreground/70",
-        children: [
-          { title: "Schedule", href: "/admin_dashboard/calendar/schedule" },
-          { title: "Deadlines", href: "/admin_dashboard/calendar/deadlines" },
-        ],
       },
     ],
   },

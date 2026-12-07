@@ -11,7 +11,6 @@ import {
 
 import { db } from "@/db";
 import { examAttempts, exams } from "@/db/schema";
-import { SidebarTrigger } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -278,42 +277,29 @@ async function ExamsDashboard() {
 
 export default function AdminExamsPage() {
   return (
-    <div className="flex min-h-svh flex-col">
-      <header className="border-border flex h-16 shrink-0 items-center gap-2 border-b px-4">
-        <SidebarTrigger className="-ml-1" />
-        <span className="bg-border h-4 w-px" />
-        <nav
-          aria-label="Breadcrumb"
-          className="text-muted-foreground flex items-center gap-2 text-sm"
-        >
-          <span>Dashboard</span>
-          <span aria-hidden="true">/</span>
-          <span className="text-foreground font-medium">Exams</span>
-        </nav>
-        <Button asChild size="sm" className="ml-auto">
-          <Link href="/admin_dashboard/exams/new">
-            <Plus className="size-4" />
-            Create exam
-          </Link>
-        </Button>
-      </header>
-
-      <main className="flex flex-1 flex-col gap-6 p-6">
+    <div className="flex flex-1 flex-col gap-6 p-6">
+      <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex flex-col gap-1">
           <h1 className="text-2xl font-semibold tracking-tight">Exams</h1>
           <p className="text-muted-foreground text-sm">
             Create exams, choose proctoring rules and track participation.
           </p>
         </div>
+        <Button asChild>
+          <Link href="/admin_dashboard/exams/new">
+            <Plus className="size-4" />
+            Create exam
+          </Link>
+        </Button>
+      </div>
 
-        <Suspense
-          fallback={
-            <p className="text-muted-foreground text-sm">Loading exams…</p>
-          }
-        >
-          <ExamsDashboard />
-        </Suspense>
-      </main>
+      <Suspense
+        fallback={
+          <p className="text-muted-foreground text-sm">Loading exams…</p>
+        }
+      >
+        <ExamsDashboard />
+      </Suspense>
     </div>
   );
 }

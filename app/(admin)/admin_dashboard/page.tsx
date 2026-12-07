@@ -1,12 +1,9 @@
 import {
-  ChartLine,
   FileQuestion,
   ListFilter,
   TrendingUp,
   Users,
 } from "lucide-react";
-
-import { SidebarTrigger } from "@/components/ui/sidebar";
 
 const stats = [
   {
@@ -58,132 +55,111 @@ function statusClassName(status: string) {
 
 export default function DashboardPage() {
   return (
-    <div className="flex min-h-svh flex-col">
-      <header className="border-border flex h-16 shrink-0 items-center gap-2 border-b px-4">
-        <SidebarTrigger className="-ml-1" />
-        <span className="bg-border h-4 w-px" />
-        <nav
-          aria-label="Breadcrumb"
-          className="text-muted-foreground flex items-center gap-2 text-sm"
-        >
-          <span>Dashboard</span>
-          <span aria-hidden="true">/</span>
-          <span className="text-foreground font-medium">Overview</span>
-        </nav>
-        <div className="ml-auto flex items-center gap-2">
-          <ChartLine className="text-muted-foreground size-4" />
-          <span className="text-muted-foreground text-sm">
-            Exam Buddy admin
-          </span>
-        </div>
-      </header>
+    <div className="flex flex-1 flex-col gap-6 p-6">
+      <div className="flex flex-col gap-1">
+        <h1 className="text-2xl font-semibold tracking-tight">Overview</h1>
+        <p className="text-muted-foreground text-sm">
+          A snapshot of exams, students and results across your workspace.
+        </p>
+      </div>
 
-      <main className="flex flex-1 flex-col gap-6 p-6">
-        <div className="flex flex-col gap-1">
-          <h1 className="text-2xl font-semibold tracking-tight">Overview</h1>
-          <p className="text-muted-foreground text-sm">
-            A snapshot of exams, students and results across your workspace.
-          </p>
-        </div>
-
-        <section
-          aria-label="Key metrics"
-          className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
-        >
-          {stats.map((stat) => {
-            const Icon = stat.icon;
-            return (
-              <div
-                key={stat.label}
-                className="bg-card border-border rounded-lg border p-5"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-muted-foreground text-sm">
-                    {stat.label}
-                  </span>
-                  <span
-                    className={`flex size-8 items-center justify-center rounded-md ${stat.iconClassName}`}
-                  >
-                    <Icon className="size-4" />
-                  </span>
-                </div>
-                <p className="mt-3 text-2xl font-semibold tracking-tight">
-                  {stat.value}
-                </p>
-                <p className="text-muted-foreground mt-1 text-xs">
-                  {stat.delta}
-                </p>
+      <section
+        aria-label="Key metrics"
+        className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
+      >
+        {stats.map((stat) => {
+          const Icon = stat.icon;
+          return (
+            <div
+              key={stat.label}
+              className="bg-card border-border rounded-lg border p-5"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-muted-foreground text-sm">
+                  {stat.label}
+                </span>
+                <span
+                  className={`flex size-8 items-center justify-center rounded-md ${stat.iconClassName}`}
+                >
+                  <Icon className="size-4" />
+                </span>
               </div>
-            );
-          })}
+              <p className="mt-3 text-2xl font-semibold tracking-tight">
+                {stat.value}
+              </p>
+              <p className="text-muted-foreground mt-1 text-xs">
+                {stat.delta}
+              </p>
+            </div>
+          );
+        })}
+      </section>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <section
+          aria-labelledby="submissions-heading"
+          className="bg-card border-border rounded-lg border"
+        >
+          <div className="border-border flex items-center justify-between border-b px-5 py-4">
+            <h2 id="submissions-heading" className="text-sm font-semibold">
+              Recent submissions
+            </h2>
+            <span className="text-muted-foreground text-xs">
+              Last 7 days
+            </span>
+          </div>
+          <ul className="divide-border divide-y">
+            {submissions.map((item) => (
+              <li
+                key={item.student}
+                className="flex items-center justify-between gap-3 px-5 py-3"
+              >
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-medium">
+                    {item.student}
+                  </p>
+                  <p className="text-muted-foreground truncate text-xs">
+                    {item.exam}
+                  </p>
+                </div>
+                <span
+                  className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${statusClassName(item.status)}`}
+                >
+                  {item.status}
+                </span>
+              </li>
+            ))}
+          </ul>
         </section>
 
-        <div className="grid gap-4 lg:grid-cols-2">
-          <section
-            aria-labelledby="submissions-heading"
-            className="bg-card border-border rounded-lg border"
-          >
-            <div className="border-border flex items-center justify-between border-b px-5 py-4">
-              <h2 id="submissions-heading" className="text-sm font-semibold">
-                Recent submissions
-              </h2>
-              <span className="text-muted-foreground text-xs">
-                Last 7 days
-              </span>
-            </div>
-            <ul className="divide-border divide-y">
-              {submissions.map((item) => (
-                <li
-                  key={item.student}
-                  className="flex items-center justify-between gap-3 px-5 py-3"
-                >
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-medium">
-                      {item.student}
-                    </p>
-                    <p className="text-muted-foreground truncate text-xs">
-                      {item.exam}
-                    </p>
-                  </div>
-                  <span
-                    className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${statusClassName(item.status)}`}
-                  >
-                    {item.status}
+        <section
+          aria-labelledby="upcoming-heading"
+          className="bg-card border-border rounded-lg border"
+        >
+          <div className="border-border flex items-center justify-between border-b px-5 py-4">
+            <h2 id="upcoming-heading" className="text-sm font-semibold">
+              Upcoming exams
+            </h2>
+            <span className="text-muted-foreground text-xs">Next 10 days</span>
+          </div>
+          <ul className="divide-border divide-y">
+            {upcoming.map((item) => (
+              <li
+                key={item.exam}
+                className="flex items-center justify-between gap-3 px-5 py-3"
+              >
+                <p className="truncate text-sm font-medium">{item.exam}</p>
+                <div className="text-muted-foreground flex shrink-0 items-center gap-3 text-xs">
+                  <span>{item.date}</span>
+                  <span className="text-foreground font-medium">
+                    {item.time}
                   </span>
-                </li>
-              ))}
-            </ul>
-          </section>
-
-          <section
-            aria-labelledby="upcoming-heading"
-            className="bg-card border-border rounded-lg border"
-          >
-            <div className="border-border flex items-center justify-between border-b px-5 py-4">
-              <h2 id="upcoming-heading" className="text-sm font-semibold">
-                Upcoming exams
-              </h2>
-              <span className="text-muted-foreground text-xs">Next 10 days</span>
-            </div>
-            <ul className="divide-border divide-y">
-              {upcoming.map((item) => (
-                <li
-                  key={item.exam}
-                  className="flex items-center justify-between gap-3 px-5 py-3"
-                >
-                  <p className="truncate text-sm font-medium">{item.exam}</p>
-                  <div className="text-muted-foreground flex shrink-0 items-center gap-3 text-xs">
-                    <span>{item.date}</span>
-                    <span className="text-foreground font-medium">
-                      {item.time}
-                    </span>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </section>
-        </div>
-      </main>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      </div>
     </div>
   );
 }

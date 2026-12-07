@@ -1,3 +1,7 @@
 export default function AdminUsersPage() {
-  return <h1>Admin — Users</h1>;
+  return (
+    <div className="p-6">
+      <h1 className="text-2xl font-semibold tracking-tight">Admin — Users</h1>
+    </div>
+  );
 }

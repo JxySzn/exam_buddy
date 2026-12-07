@@ -1,4 +1,9 @@
+import { loadEnvConfig } from "@next/env";
 import { defineConfig } from "drizzle-kit";
+
+// Load .env.local the same way Next.js does so drizzle-kit commands work
+// regardless of whether DATABASE_URL is exported in the shell.
+loadEnvConfig(process.cwd());
 
 export default defineConfig({
   schema: "./db/schema.ts",
