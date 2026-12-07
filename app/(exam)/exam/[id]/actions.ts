@@ -10,12 +10,107 @@ import {
   exams,
   questionOptions,
   questions,
+  users,
 } from "@/db/schema";
-import { getSession } from "@/lib/auth/session";
+import { createSession, getSession } from "@/lib/auth/session";
+import { examLoginSchema, type ExamLoginState } from "@/lib/exams/definitions";
 import { getOrOpenAttempt } from "@/lib/exams/attempts";
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Identifies an exam candidate by name and email and starts a student session
+ * for them. Emails that already have an attempt are rejected, so a candidate
+ * can only take the exam once.
+ */
+export async function submitExamLoginAction(
+  examId: string,
+  _state: ExamLoginState,
+  formData: FormData,
+): Promise<ExamLoginState> {
+  if (!UUID_RE.test(examId)) {
+    return { error: "This exam no longer exists." };
+  }
+
+  const parsed = examLoginSchema.safeParse({
+    name: formData.get("name"),
+    email: formData.get("email"),
+  });
+  if (!parsed.success) {
+    return { fieldErrors: parsed.error.flatten().fieldErrors };
+  }
+
+  const name = parsed.data.name;
+  const email = parsed.data.email.toLowerCase();
+
+  const [exam] = await db
+    .select({ id: exams.id, status: exams.status })
+    .from(exams)
+    .where(eq(exams.id, examId))
+    .limit(1);
+
+  if (!exam || exam.status !== "live") {
+    return { error: "This exam is not open right now." };
+  }
+
+  const [account] = await db
+    .select({
+      id: users.id,
+      role: users.role,
+      passwordHash: users.passwordHash,
+    })
+    .from(users)
+    .where(eq(users.email, email))
+    .limit(1);
+
+  if (account && account.role !== "student") {
+    return { error: "This email can't be used to take exams." };
+  }
+
+  if (account?.passwordHash) {
+    return {
+      error:
+        "This email belongs to a student account. Sign in with your password to take the exam.",
+    };
+  }
+
+  if (account) {
+    const [existingAttempt] = await db
+      .select({ id: examAttempts.id })
+      .from(examAttempts)
+      .where(
+        and(
+          eq(examAttempts.examId, exam.id),
+          eq(examAttempts.studentId, account.id),
+        ),
+      )
+      .limit(1);
+
+    if (existingAttempt) {
+      return { error: "You have already taken this exam." };
+    }
+  }
+
+  let studentId = account?.id;
+  if (studentId) {
+    await db.update(users).set({ name }).where(eq(users.id, studentId));
+  } else {
+    const [created] = await db
+      .insert(users)
+      .values({ name, email, role: "student", passwordHash: null })
+      .onConflictDoNothing({ target: users.email })
+      .returning({ id: users.id });
+
+    if (!created) {
+      return { error: "Could not sign you in. Please try again." };
+    }
+    studentId = created.id;
+  }
+
+  await createSession(studentId, "student");
+  redirect(`/exam/${exam.id}`);
+}
 
 /** Creates the attempt (once) and sends the student into the exam runner. */
 export async function startExamAction(examId: string) {

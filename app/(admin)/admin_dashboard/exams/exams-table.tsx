@@ -180,7 +180,7 @@ export function ExamsTable({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex min-h-9 flex-wrap items-center justify-between gap-3">
+      <div className="flex min-h-9 items-center justify-between gap-3">
         <span
           className={`text-sm ${selectedIds.size > 0 ? "text-foreground font-medium" : "text-muted-foreground"}`}
         >
@@ -188,7 +188,7 @@ export function ExamsTable({
             ? `${selectedIds.size} selected`
             : "Select exams to email or delete them"}
         </span>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           <Button
             variant="outline"
             size="sm"

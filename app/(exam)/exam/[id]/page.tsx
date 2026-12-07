@@ -11,8 +11,9 @@ import {
   exams,
   questionOptions,
   questions,
+  users,
 } from "@/db/schema";
-import { requireStudent } from "@/lib/auth/dal";
+import { getSession } from "@/lib/auth/session";
 import { getOrOpenAttempt } from "@/lib/exams/attempts";
 import type { ExamRunnerQuestion } from "@/lib/exams/types";
 import { Button } from "@/components/ui/button";
@@ -25,6 +26,7 @@ import {
 } from "@/components/ui/card";
 
 import { startExamAction } from "./actions";
+import { ExamLogin } from "./exam-login";
 import { ExamRunner } from "./exam-runner";
 
 const UUID_RE =
@@ -57,8 +59,6 @@ export default async function ExamPage({
     notFound();
   }
 
-  const user = await requireStudent();
-
   const [exam] = await db
     .select()
     .from(exams)
@@ -68,6 +68,16 @@ export default async function ExamPage({
   if (!exam) {
     notFound();
   }
+
+  const session = await getSession();
+  const [user] =
+    session?.role === "student"
+      ? await db
+          .select({ id: users.id, name: users.name, email: users.email })
+          .from(users)
+          .where(eq(users.id, session.sub))
+          .limit(1)
+      : [];
 
   if (exam.status !== "live") {
     return (
@@ -80,12 +90,26 @@ export default async function ExamPage({
               instructor opens it.
             </CardDescription>
           </CardHeader>
-          <CardContent>
-            <Button asChild variant="outline">
-              <Link href="/student_dashboard">Back to dashboard</Link>
-            </Button>
-          </CardContent>
+          {user ? (
+            <CardContent>
+              <Button asChild variant="outline">
+                <Link href="/student_dashboard">Back to dashboard</Link>
+              </Button>
+            </CardContent>
+          ) : null}
         </Card>
+      </CenteredCard>
+    );
+  }
+
+  if (!user) {
+    return (
+      <CenteredCard>
+        <ExamLogin
+          examId={exam.id}
+          examTitle={exam.title}
+          examSubject={exam.subject}
+        />
       </CenteredCard>
     );
   }
@@ -139,9 +163,13 @@ export default async function ExamPage({
               </p>
             ) : null}
 
+            <p className="text-muted-foreground text-xs">
+              Signed in as {user.email}
+            </p>
+
             <form action={startExamAction.bind(null, exam.id)}>
               <Button type="submit" className="w-full">
-                Start exam
+                Proceed
               </Button>
             </form>
           </CardContent>

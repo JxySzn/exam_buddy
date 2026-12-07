@@ -12,7 +12,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 
-import { saveAnswerAction } from "@/app/(student)/exam/[id]/actions";
+import { saveAnswerAction } from "@/app/(exam)/exam/[id]/actions";
 import { Button } from "@/components/ui/button";
 import {
   Card,

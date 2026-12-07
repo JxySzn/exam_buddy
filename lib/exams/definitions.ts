@@ -69,6 +69,24 @@ export const examInviteInputSchema = z.object({
     .optional(),
 });
 
+export const examLoginSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(2, { message: "Please enter your full name." })
+    .max(120, { message: "Name is too long." }),
+  email: z.string().trim().email({ message: "Please enter a valid email." }),
+});
+
+export type ExamLoginInput = z.infer<typeof examLoginSchema>;
+
+export type ExamLoginState =
+  | {
+      error?: string;
+      fieldErrors?: Record<string, string[]>;
+    }
+  | undefined;
+
 export type ExamInviteInput = z.infer<typeof examInviteInputSchema>;
 
 export type CreateExamState =

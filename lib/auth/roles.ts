@@ -2,7 +2,7 @@ export type AppRole = "admin" | "student";
 
 const roleAreas: Record<AppRole, string[]> = {
   admin: ["/admin_dashboard", "/users"],
-  student: ["/student_dashboard", "/exam"],
+  student: ["/student_dashboard"],
 };
 
 const roleHomePaths: Record<AppRole, string> = {

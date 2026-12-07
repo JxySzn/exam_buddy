@@ -153,7 +153,7 @@ export async function signin(
     .where(eq(users.email, normalizedEmail))
     .limit(1);
 
-  if (!user) {
+  if (!user || !user.passwordHash) {
     return {
       message: "Invalid email or password.",
     };
