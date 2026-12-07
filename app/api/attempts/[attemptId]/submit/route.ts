@@ -31,7 +31,12 @@ export async function POST(
 
   const body = await request.json().catch(() => ({}));
   const rawReason = (body as { reason?: unknown }).reason;
-  const reason = isSubmitReason(rawReason) ? rawReason : "manual";
+  const queryReason = new URL(request.url).searchParams.get("reason");
+  const reason = isSubmitReason(rawReason)
+    ? rawReason
+    : isSubmitReason(queryReason)
+      ? queryReason
+      : "manual";
 
   if (context.attempt.status === "submitted") {
     return Response.json({

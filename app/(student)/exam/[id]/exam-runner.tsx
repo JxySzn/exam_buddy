@@ -142,7 +142,10 @@ export function ExamRunner({
     const blob = new Blob([JSON.stringify({ reason: "page_close" })], {
       type: "application/json",
     });
-    navigator.sendBeacon(`/api/attempts/${attempt.id}/submit`, blob);
+    navigator.sendBeacon(
+      `/api/attempts/${attempt.id}/submit?reason=page_close`,
+      blob,
+    );
   }, [attempt.id]);
 
   const proctoring = useProctoring({

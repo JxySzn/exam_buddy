@@ -103,6 +103,7 @@ export function useProctoring({
   const countdownTimerRef = useRef<number | null>(null);
   const graceReasonRef = useRef<SubmitReason | null>(null);
   const submittedRef = useRef(false);
+  const armedRef = useRef(false);
   const callbacksRef = useRef({ onAutoSubmit, onViolation, onPageHide });
 
   useEffect(() => {
@@ -132,7 +133,8 @@ export function useProctoring({
 
   const triggerLeave = useCallback(
     (reason: SubmitReason) => {
-      if (submittedRef.current || graceReasonRef.current) return;
+      if (submittedRef.current || graceReasonRef.current || !armedRef.current)
+        return;
 
       graceReasonRef.current = reason;
       callbacksRef.current.onViolation?.(reason);
@@ -198,6 +200,9 @@ export function useProctoring({
           cameraReady: true,
           cameraError: null,
         }));
+        // Only arm leave-detection once the camera prompt is resolved, so the
+        // permission dialog stealing focus cannot auto-submit the exam.
+        armedRef.current = true;
       } catch (error) {
         const denied =
           error instanceof DOMException && error.name === "NotAllowedError";
@@ -213,7 +218,7 @@ export function useProctoring({
 
       try {
         const mod = (await import(
-          "@vladmandic/human/dist/human.esm.js"
+          "@vladmandic/human"
         )) as unknown as HumanModule;
         const human = new mod.Human(HUMAN_CONFIG);
         await human.load();
@@ -265,6 +270,7 @@ export function useProctoring({
       streamRef.current = null;
       humanRef.current?.close?.();
       humanRef.current = null;
+      armedRef.current = false;
       setStatus((current) => ({
         ...current,
         cameraReady: false,
@@ -278,6 +284,16 @@ export function useProctoring({
     triggerLeave,
     cancelGrace,
   ]);
+
+  // Arm leave detection immediately when camera proctoring is not required.
+  useEffect(() => {
+    if (enabled && !requireCamera) {
+      armedRef.current = true;
+    }
+    return () => {
+      armedRef.current = false;
+    };
+  }, [enabled, requireCamera]);
 
   // Leave / close detection when the exam allows it.
   useEffect(() => {
@@ -311,7 +327,8 @@ export function useProctoring({
     };
 
     const handlePageHide = () => {
-      if (submittedRef.current || !autoSubmitOnLeave) return;
+      if (submittedRef.current || !autoSubmitOnLeave || !armedRef.current)
+        return;
       callbacksRef.current.onPageHide?.();
     };
 

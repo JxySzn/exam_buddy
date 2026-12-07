@@ -192,7 +192,7 @@ export function UsersTable({
   }
 
   function handleBulkDelete() {
-    const ids = Array.from(selected);
+    const ids = Array.from(selectedIds);
     if (ids.length === 0) {
       setBulkDeleteOpen(false);
       return;
@@ -271,10 +271,10 @@ export function UsersTable({
             </Select>
           </div>
 
-          {selected.size > 0 && (
+          {selectedIds.size > 0 && (
             <div className="flex items-center gap-2">
               <span className="text-muted-foreground text-sm whitespace-nowrap">
-                {selected.size} selected
+                {selectedIds.size} selected
               </span>
               <Button
                 variant="destructive"
@@ -337,12 +337,12 @@ export function UsersTable({
                 return (
                   <TableRow
                     key={user.id}
-                    data-state={selected.has(user.id) ? "selected" : undefined}
+                    data-state={selectedIds.has(user.id) ? "selected" : undefined}
                   >
                     <TableCell>
                       <Checkbox
                         aria-label={`Select ${user.name}`}
-                        checked={selected.has(user.id)}
+                        checked={selectedIds.has(user.id)}
                         onCheckedChange={(checked) =>
                           toggleOne(user.id, checked === true)
                         }
@@ -471,12 +471,12 @@ export function UsersTable({
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              Delete {selected.size}{" "}
-              {selected.size === 1 ? "account" : "accounts"}?
+              Delete {selectedIds.size}{" "}
+              {selectedIds.size === 1 ? "account" : "accounts"}?
             </AlertDialogTitle>
             <AlertDialogDescription>
               This permanently removes the selected{" "}
-              {selected.size === 1 ? "account" : "accounts"} and cannot be
+              {selectedIds.size === 1 ? "account" : "accounts"} and cannot be
               undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
@@ -492,7 +492,7 @@ export function UsersTable({
             >
               {isPending
                 ? "Deleting..."
-                : `Delete ${selected.size} ${selected.size === 1 ? "account" : "accounts"}`}
+                : `Delete ${selectedIds.size} ${selectedIds.size === 1 ? "account" : "accounts"}`}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
