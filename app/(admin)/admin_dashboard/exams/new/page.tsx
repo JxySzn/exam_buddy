@@ -3,7 +3,7 @@ import { ArrowLeft } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 
-import { CreateExamForm } from "./create-exam-form";
+import { ExamForm } from "../exam-form";
 
 export default function NewExamPage() {
   return (
@@ -23,7 +23,7 @@ export default function NewExamPage() {
         </Button>
       </div>
 
-      <CreateExamForm />
+      <ExamForm />
     </div>
   );
 }

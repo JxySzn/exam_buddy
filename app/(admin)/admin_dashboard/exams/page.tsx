@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { desc, count } from "drizzle-orm";
+import { asc, count, desc, eq, sum } from "drizzle-orm";
 import {
   CalendarClock,
   CircleCheck,
@@ -10,7 +10,8 @@ import {
 } from "lucide-react";
 
 import { db } from "@/db";
-import { examAttempts, exams } from "@/db/schema";
+import { examAttempts, exams, questions, users } from "@/db/schema";
+import { getAppOrigin } from "@/lib/app-url";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -20,20 +21,13 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 
 import {
   ExamsPerMonthChart,
   PassRateChart,
   ScoreDistributionChart,
 } from "./exams-charts";
+import { ExamsTable, type AdminExamRow } from "./exams-table";
 
 const examsPerMonth = [
   { month: "Jul", exams: 3 },
@@ -56,18 +50,6 @@ const passRate = [
   { name: "passed", value: 212 },
   { name: "failed", value: 38 },
 ];
-
-function statusClassName(status: string) {
-  if (status === "live") return "bg-info/10 text-info";
-  if (status === "completed") return "bg-success/10 text-success";
-  return "bg-warning/10 text-warning";
-}
-
-function statusLabel(status: string) {
-  if (status === "live") return "Live";
-  if (status === "completed") return "Completed";
-  return "Draft";
-}
 
 function proctoringSummary(exam: {
   requireCamera: boolean;
@@ -101,6 +83,53 @@ async function ExamsDashboard() {
   const attemptCounts = new Map(
     attemptRows.map((row) => [row.examId, row.total]),
   );
+
+  const questionTotals = await db
+    .select({
+      examId: questions.examId,
+      total: count(),
+      points: sum(questions.points),
+    })
+    .from(questions)
+    .groupBy(questions.examId);
+
+  const questionTotalsByExam = new Map(
+    questionTotals.map((row) => [
+      row.examId,
+      { questionCount: Number(row.total), totalPoints: Number(row.points ?? 0) },
+    ]),
+  );
+
+  const students = await db
+    .select({ id: users.id, name: users.name, email: users.email })
+    .from(users)
+    .where(eq(users.role, "student"))
+    .orderBy(asc(users.name));
+
+  const appOrigin = await getAppOrigin();
+
+  const tableRows: AdminExamRow[] = rows.map((exam) => {
+    const totals = questionTotalsByExam.get(exam.id) ?? {
+      questionCount: 0,
+      totalPoints: 0,
+    };
+    return {
+      id: exam.id,
+      title: exam.title,
+      subject: exam.subject,
+      description: exam.description,
+      durationMinutes: exam.durationMinutes,
+      requireCamera: exam.requireCamera,
+      autoSubmitOnLeave: exam.autoSubmitOnLeave,
+      graceSeconds: exam.graceSeconds,
+      status: exam.status,
+      createdLabel: formatDate(exam.createdAt),
+      proctoring: proctoringSummary(exam),
+      attempts: Number(attemptCounts.get(exam.id) ?? 0),
+      questionCount: totals.questionCount,
+      totalPoints: totals.totalPoints,
+    };
+  });
 
   const total = rows.length;
   const live = rows.filter((exam) => exam.status === "live").length;
@@ -230,44 +259,11 @@ async function ExamsDashboard() {
               </Button>
             </div>
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Exam</TableHead>
-                  <TableHead>Subject</TableHead>
-                  <TableHead>Created</TableHead>
-                  <TableHead>Proctoring</TableHead>
-                  <TableHead className="text-right">Attempts</TableHead>
-                  <TableHead>Status</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {rows.map((exam) => (
-                  <TableRow key={exam.id}>
-                    <TableCell className="font-medium">{exam.title}</TableCell>
-                    <TableCell className="text-muted-foreground">
-                      {exam.subject}
-                    </TableCell>
-                    <TableCell className="text-muted-foreground">
-                      {formatDate(exam.createdAt)}
-                    </TableCell>
-                    <TableCell className="text-muted-foreground text-xs">
-                      {proctoringSummary(exam)}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      {attemptCounts.get(exam.id) ?? 0}
-                    </TableCell>
-                    <TableCell>
-                      <span
-                        className={`rounded-full px-2 py-0.5 text-xs font-medium ${statusClassName(exam.status)}`}
-                      >
-                        {statusLabel(exam.status)}
-                      </span>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+            <ExamsTable
+              exams={tableRows}
+              students={students}
+              appOrigin={appOrigin}
+            />
           )}
         </CardContent>
       </Card>

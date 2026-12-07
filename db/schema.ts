@@ -69,6 +69,28 @@ export const exams = pgTable(
   (table) => [index("exams_status_idx").on(table.status)],
 );
 
+export const examInvites = pgTable(
+  "exam_invites",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    examId: uuid("exam_id")
+      .notNull()
+      .references(() => exams.id, { onDelete: "cascade" }),
+    email: text("email").notNull(),
+    studentId: uuid("student_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    sentAt: timestamp("sent_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("exam_invites_exam_email_idx").on(table.examId, table.email),
+    index("exam_invites_student_idx").on(table.studentId),
+  ],
+);
+
 export const questions = pgTable(
   "questions",
   {
@@ -185,6 +207,8 @@ export type NewUser = typeof users.$inferInsert;
 
 export type Exam = typeof exams.$inferSelect;
 export type NewExam = typeof exams.$inferInsert;
+export type ExamInvite = typeof examInvites.$inferSelect;
+export type NewExamInvite = typeof examInvites.$inferInsert;
 export type Question = typeof questions.$inferSelect;
 export type NewQuestion = typeof questions.$inferInsert;
 export type QuestionOption = typeof questionOptions.$inferSelect;

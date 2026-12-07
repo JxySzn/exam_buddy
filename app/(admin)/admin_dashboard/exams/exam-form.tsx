@@ -1,7 +1,7 @@
 "use client";
 
-import { useActionState, useState } from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { useActionState, useMemo, useState } from "react";
+import { Info, Plus, Trash2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -15,10 +15,24 @@ import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { createExamAction } from "../actions";
+import type { QuestionInput } from "@/lib/exams/definitions";
+
+import { createExamAction, updateExamAction } from "./actions";
 
 type OptionDraft = { label: string; isCorrect: boolean };
 type QuestionDraft = { prompt: string; points: number; options: OptionDraft[] };
+
+export type ExamFormInitialValues = {
+  title: string;
+  subject: string;
+  description: string | null;
+  durationMinutes: number;
+  graceSeconds: number;
+  status: "draft" | "live" | "completed";
+  requireCamera: boolean;
+  autoSubmitOnLeave: boolean;
+  questions: QuestionInput[];
+};
 
 function emptyQuestion(): QuestionDraft {
   return {
@@ -42,16 +56,40 @@ function FieldError({ messages }: { messages?: string[] }) {
   );
 }
 
-export function CreateExamForm() {
-  const [state, action, pending] = useActionState(
-    createExamAction,
-    undefined,
+export function ExamForm({
+  examId,
+  initialValues,
+  questionsLocked = false,
+}: {
+  examId?: string;
+  initialValues?: ExamFormInitialValues;
+  questionsLocked?: boolean;
+}) {
+  const isEdit = Boolean(examId);
+  const formAction = useMemo(
+    () =>
+      examId ? updateExamAction.bind(null, examId) : createExamAction,
+    [examId],
   );
-  const [questions, setQuestions] = useState<QuestionDraft[]>([
-    emptyQuestion(),
-  ]);
-  const [requireCamera, setRequireCamera] = useState(true);
-  const [autoSubmitOnLeave, setAutoSubmitOnLeave] = useState(true);
+  const [state, action, pending] = useActionState(formAction, undefined);
+  const [questions, setQuestions] = useState<QuestionDraft[]>(() =>
+    initialValues && initialValues.questions.length > 0
+      ? initialValues.questions.map((question) => ({
+          prompt: question.prompt,
+          points: question.points,
+          options: question.options.map((option) => ({
+            label: option.label,
+            isCorrect: option.isCorrect,
+          })),
+        }))
+      : [emptyQuestion()],
+  );
+  const [requireCamera, setRequireCamera] = useState(
+    initialValues?.requireCamera ?? true,
+  );
+  const [autoSubmitOnLeave, setAutoSubmitOnLeave] = useState(
+    initialValues?.autoSubmitOnLeave ?? true,
+  );
 
   const updateQuestion = (index: number, patch: Partial<QuestionDraft>) => {
     setQuestions((current) =>
@@ -179,6 +217,7 @@ export function CreateExamForm() {
               id="title"
               name="title"
               placeholder="Biology 101 final"
+              defaultValue={initialValues?.title}
               aria-invalid={!!state?.fieldErrors?.title}
             />
             <FieldError messages={state?.fieldErrors?.title} />
@@ -190,6 +229,7 @@ export function CreateExamForm() {
               id="subject"
               name="subject"
               placeholder="Biology"
+              defaultValue={initialValues?.subject}
               aria-invalid={!!state?.fieldErrors?.subject}
             />
             <FieldError messages={state?.fieldErrors?.subject} />
@@ -202,6 +242,7 @@ export function CreateExamForm() {
               name="description"
               placeholder="What this exam covers…"
               rows={3}
+              defaultValue={initialValues?.description ?? ""}
             />
           </Field>
 
@@ -215,7 +256,7 @@ export function CreateExamForm() {
               type="number"
               min={1}
               max={600}
-              defaultValue={30}
+              defaultValue={initialValues?.durationMinutes ?? 30}
               aria-invalid={!!state?.fieldErrors?.durationMinutes}
             />
             <FieldError messages={state?.fieldErrors?.durationMinutes} />
@@ -226,7 +267,7 @@ export function CreateExamForm() {
             <select
               id="status"
               name="status"
-              defaultValue="live"
+              defaultValue={initialValues?.status ?? "live"}
               className="border-input bg-transparent focus-visible:border-ring focus-visible:ring-ring/50 h-8 w-full rounded-lg border px-2.5 text-sm outline-none focus-visible:ring-3"
             >
               <option value="draft">Draft (hidden)</option>
@@ -291,7 +332,7 @@ export function CreateExamForm() {
               type="number"
               min={5}
               max={300}
-              defaultValue={10}
+              defaultValue={initialValues?.graceSeconds ?? 10}
               disabled={!autoSubmitOnLeave}
               aria-invalid={!!state?.fieldErrors?.graceSeconds}
             />
@@ -311,125 +352,145 @@ export function CreateExamForm() {
             Multiple choice. Mark one option as the correct answer.
           </CardDescription>
         </CardHeader>
-        <CardContent className="flex flex-col gap-5">
-          {questions.map((question, questionIndex) => (
-            <div
-              key={questionIndex}
-              className="border-border flex flex-col gap-3 rounded-lg border p-4"
-            >
-              <div className="flex items-start justify-between gap-3">
-                <span className="text-muted-foreground text-xs font-semibold uppercase">
-                  Question {questionIndex + 1}
-                </span>
-                {questions.length > 1 ? (
-                  <Button
-                    type="button"
-                    size="icon"
-                    variant="ghost"
-                    onClick={() => removeQuestion(questionIndex)}
-                    aria-label="Remove question"
-                  >
-                    <Trash2 className="size-4" />
-                  </Button>
-                ) : null}
-              </div>
-
-              <div className="grid gap-3 sm:grid-cols-[1fr_100px]">
-                <Input
-                  value={question.prompt}
-                  onChange={(event) =>
-                    updateQuestion(questionIndex, {
-                      prompt: event.target.value,
-                    })
-                  }
-                  placeholder="Question prompt"
-                />
-                <Input
-                  type="number"
-                  min={1}
-                  max={100}
-                  value={question.points}
-                  onChange={(event) =>
-                    updateQuestion(questionIndex, {
-                      points: Number(event.target.value) || 1,
-                    })
-                  }
-                  placeholder="Points"
-                  aria-label="Points"
-                />
-              </div>
-
-              <div className="flex flex-col gap-2">
-                {question.options.map((option, optionIndex) => (
-                  <div
-                    key={optionIndex}
-                    className="flex items-center gap-2"
-                  >
-                    <input
-                      type="radio"
-                      checked={option.isCorrect}
-                      onChange={() =>
-                        markCorrect(questionIndex, optionIndex)
-                      }
-                      aria-label={`Mark option ${optionIndex + 1} correct`}
-                      className="accent-brand size-4"
-                    />
-                    <Input
-                      value={option.label}
-                      onChange={(event) =>
-                        updateOption(questionIndex, optionIndex, {
-                          label: event.target.value,
-                        })
-                      }
-                      placeholder={`Option ${optionIndex + 1}`}
-                    />
-                    {question.options.length > 2 ? (
-                      <Button
-                        type="button"
-                        size="icon"
-                        variant="ghost"
-                        onClick={() =>
-                          removeOption(questionIndex, optionIndex)
-                        }
-                        aria-label="Remove option"
-                      >
-                        <Trash2 className="size-4" />
-                      </Button>
-                    ) : null}
-                  </div>
-                ))}
-
-                {question.options.length < 6 ? (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    className="w-fit"
-                    onClick={() => addOption(questionIndex)}
-                  >
-                    <Plus className="size-4" />
-                    Add option
-                  </Button>
-                ) : null}
-              </div>
+        <CardContent>
+          {questionsLocked ? (
+            <div className="bg-info/10 text-info mb-5 flex items-start gap-2 rounded-lg px-4 py-3 text-sm">
+              <Info className="mt-0.5 size-4 shrink-0" />
+              <span>
+                Students have already started this exam, so the questions are
+                locked to keep their answers and scores accurate.
+              </span>
             </div>
-          ))}
-
-          <Button
-            type="button"
-            variant="outline"
-            onClick={addQuestion}
-            className="w-fit"
+          ) : null}
+          <fieldset
+            disabled={questionsLocked}
+            className="flex flex-col gap-5 disabled:opacity-60"
           >
-            <Plus className="size-4" />
-            Add question
-          </Button>
+            {questions.map((question, questionIndex) => (
+              <div
+                key={questionIndex}
+                className="border-border flex flex-col gap-3 rounded-lg border p-4"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <span className="text-muted-foreground text-xs font-semibold uppercase">
+                    Question {questionIndex + 1}
+                  </span>
+                  {questions.length > 1 ? (
+                    <Button
+                      type="button"
+                      size="icon"
+                      variant="ghost"
+                      onClick={() => removeQuestion(questionIndex)}
+                      aria-label="Remove question"
+                    >
+                      <Trash2 className="size-4" />
+                    </Button>
+                  ) : null}
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-[1fr_100px]">
+                  <Input
+                    value={question.prompt}
+                    onChange={(event) =>
+                      updateQuestion(questionIndex, {
+                        prompt: event.target.value,
+                      })
+                    }
+                    placeholder="Question prompt"
+                  />
+                  <Input
+                    type="number"
+                    min={1}
+                    max={100}
+                    value={question.points}
+                    onChange={(event) =>
+                      updateQuestion(questionIndex, {
+                        points: Number(event.target.value) || 1,
+                      })
+                    }
+                    placeholder="Points"
+                    aria-label="Points"
+                  />
+                </div>
+
+                <div className="flex flex-col gap-2">
+                  {question.options.map((option, optionIndex) => (
+                    <div
+                      key={optionIndex}
+                      className="flex items-center gap-2"
+                    >
+                      <input
+                        type="radio"
+                        checked={option.isCorrect}
+                        onChange={() =>
+                          markCorrect(questionIndex, optionIndex)
+                        }
+                        aria-label={`Mark option ${optionIndex + 1} correct`}
+                        className="accent-brand size-4"
+                      />
+                      <Input
+                        value={option.label}
+                        onChange={(event) =>
+                          updateOption(questionIndex, optionIndex, {
+                            label: event.target.value,
+                          })
+                        }
+                        placeholder={`Option ${optionIndex + 1}`}
+                      />
+                      {question.options.length > 2 ? (
+                        <Button
+                          type="button"
+                          size="icon"
+                          variant="ghost"
+                          onClick={() =>
+                            removeOption(questionIndex, optionIndex)
+                          }
+                          aria-label="Remove option"
+                        >
+                          <Trash2 className="size-4" />
+                        </Button>
+                      ) : null}
+                    </div>
+                  ))}
+
+                  {question.options.length < 6 ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="w-fit"
+                      onClick={() => addOption(questionIndex)}
+                    >
+                      <Plus className="size-4" />
+                      Add option
+                    </Button>
+                  ) : null}
+                </div>
+              </div>
+            ))}
+
+            <Button
+              type="button"
+              variant="outline"
+              onClick={addQuestion}
+              className="w-fit"
+            >
+              <Plus className="size-4" />
+              Add question
+            </Button>
+          </fieldset>
         </CardContent>
       </Card>
 
       <div className="flex items-center justify-end gap-2">
         <Button type="submit" disabled={pending}>
-          {pending ? "Creating…" : "Create exam"}
+          {isEdit
+            ? pending
+              ? "Saving…"
+              : "Save changes"
+            : pending
+              ? "Creating…"
+              : "Create exam"}
         </Button>
       </div>
     </form>

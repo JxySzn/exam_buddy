@@ -53,6 +53,24 @@ export const examBasicsSchema = z.object({
   status: z.enum(["draft", "live", "completed"]),
 });
 
+export const examInviteInputSchema = z.object({
+  examIds: z
+    .array(z.uuid())
+    .min(1, { message: "Select at least one exam." })
+    .max(50, { message: "You can email up to 50 exams at once." }),
+  emails: z
+    .array(z.email({ message: "One of the email addresses is invalid." }))
+    .min(1, { message: "Add at least one recipient." })
+    .max(200, { message: "You can email up to 200 recipients at once." }),
+  message: z
+    .string()
+    .trim()
+    .max(1000, { message: "The message is too long." })
+    .optional(),
+});
+
+export type ExamInviteInput = z.infer<typeof examInviteInputSchema>;
+
 export type CreateExamState =
   | {
       error?: string;
