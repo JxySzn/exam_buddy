@@ -76,10 +76,12 @@ export function ExamsTable({
   exams,
   students,
   appOrigin,
+  total,
 }: {
   exams: AdminExamRow[];
   students: StudentOption[];
   appOrigin: string;
+  total: number;
 }) {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [emailOpen, setEmailOpen] = useState(false);
@@ -180,9 +182,20 @@ export function ExamsTable({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex min-h-9 items-center justify-between gap-3">
+      {/* Header: title + description, above everything */}
+      <div className="flex flex-col gap-1">
+        <h2 className="font-heading text-base leading-snug font-medium">
+          All exams
+        </h2>
+        <p className="text-muted-foreground text-sm">
+          {total} exam{total === 1 ? "" : "s"} in this workspace.
+        </p>
+      </div>
+
+      {/* Toolbar bar: actions above the table */}
+      <div className="flex min-h-9 flex-wrap items-center justify-between gap-3 rounded-xl border bg-muted/30 p-2">
         <span
-          className={`text-sm ${selectedIds.size > 0 ? "text-foreground font-medium" : "text-muted-foreground"}`}
+          className={`px-1 text-sm ${selectedIds.size > 0 ? "text-foreground font-medium" : "text-muted-foreground"}`}
         >
           {selectedIds.size > 0
             ? `${selectedIds.size} selected`
@@ -205,106 +218,109 @@ export function ExamsTable({
             disabled={isPending || selectedIds.size === 0}
           >
             <Trash2 data-icon="inline-start" />
-            Delete selected
+            Delete{selectedIds.size > 0 ? ` (${selectedIds.size})` : ""}
           </Button>
         </div>
       </div>
 
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead className="w-10">
-              <Checkbox
-                aria-label="Select all exams"
-                checked={
-                  allSelected ? true : someSelected ? "indeterminate" : false
-                }
-                onCheckedChange={(checked) => toggleAll(checked === true)}
-              />
-            </TableHead>
-            <TableHead>Exam</TableHead>
-            <TableHead>Subject</TableHead>
-            <TableHead>Created</TableHead>
-            <TableHead>Proctoring</TableHead>
-            <TableHead className="text-right">Attempts</TableHead>
-            <TableHead>Status</TableHead>
-            <TableHead className="w-10 text-right">
-              <span className="sr-only">Actions</span>
-            </TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {exams.map((exam) => (
-            <TableRow
-              key={exam.id}
-              data-state={selectedIds.has(exam.id) ? "selected" : undefined}
-            >
-              <TableCell>
+      {/* Table in its own container */}
+      <div className="overflow-hidden rounded-xl border">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead className="w-10">
                 <Checkbox
-                  aria-label={`Select ${exam.title}`}
-                  checked={selectedIds.has(exam.id)}
-                  onCheckedChange={(checked) =>
-                    toggleOne(exam.id, checked === true)
+                  aria-label="Select all exams"
+                  checked={
+                    allSelected ? true : someSelected ? "indeterminate" : false
                   }
+                  onCheckedChange={(checked) => toggleAll(checked === true)}
                 />
-              </TableCell>
-              <TableCell className="font-medium">{exam.title}</TableCell>
-              <TableCell className="text-muted-foreground">
-                {exam.subject}
-              </TableCell>
-              <TableCell className="text-muted-foreground">
-                {exam.createdLabel}
-              </TableCell>
-              <TableCell className="text-muted-foreground text-xs">
-                {exam.proctoring}
-              </TableCell>
-              <TableCell className="text-right">{exam.attempts}</TableCell>
-              <TableCell>
-                <span
-                  className={`rounded-full px-2 py-0.5 text-xs font-medium ${statusClassName(exam.status)}`}
-                >
-                  {statusLabel(exam.status)}
-                </span>
-              </TableCell>
-              <TableCell className="text-right">
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label={`Open actions for ${exam.title}`}
-                    >
-                      <MoreHorizontal />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="w-44">
-                    <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                    <DropdownMenuItem asChild>
-                      <Link href={`/admin_dashboard/exams/${exam.id}/edit`}>
-                        <Pencil />
-                        Edit exam
-                      </Link>
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onSelect={() => copyExamLink(exam)}>
-                      <Copy />
-                      Copy link
-                    </DropdownMenuItem>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem
-                      variant="destructive"
-                      disabled={isPending}
-                      onSelect={() => setDeleteTarget(exam)}
-                    >
-                      <Trash2 />
-                      Delete exam
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </TableCell>
+              </TableHead>
+              <TableHead>Exam</TableHead>
+              <TableHead>Subject</TableHead>
+              <TableHead>Created</TableHead>
+              <TableHead>Proctoring</TableHead>
+              <TableHead className="text-right">Attempts</TableHead>
+              <TableHead>Status</TableHead>
+              <TableHead className="w-10 text-right">
+                <span className="sr-only">Actions</span>
+              </TableHead>
             </TableRow>
-          ))}
-        </TableBody>
-      </Table>
+          </TableHeader>
+          <TableBody>
+            {exams.map((exam) => (
+              <TableRow
+                key={exam.id}
+                data-state={selectedIds.has(exam.id) ? "selected" : undefined}
+              >
+                <TableCell>
+                  <Checkbox
+                    aria-label={`Select ${exam.title}`}
+                    checked={selectedIds.has(exam.id)}
+                    onCheckedChange={(checked) =>
+                      toggleOne(exam.id, checked === true)
+                    }
+                  />
+                </TableCell>
+                <TableCell className="font-medium">{exam.title}</TableCell>
+                <TableCell className="text-muted-foreground">
+                  {exam.subject}
+                </TableCell>
+                <TableCell className="text-muted-foreground">
+                  {exam.createdLabel}
+                </TableCell>
+                <TableCell className="text-muted-foreground text-xs">
+                  {exam.proctoring}
+                </TableCell>
+                <TableCell className="text-right">{exam.attempts}</TableCell>
+                <TableCell>
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-xs font-medium ${statusClassName(exam.status)}`}
+                  >
+                    {statusLabel(exam.status)}
+                  </span>
+                </TableCell>
+                <TableCell className="text-right">
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={`Open actions for ${exam.title}`}
+                      >
+                        <MoreHorizontal />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="w-44">
+                      <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                      <DropdownMenuItem asChild>
+                        <Link href={`/admin_dashboard/exams/${exam.id}/edit`}>
+                          <Pencil />
+                          Edit exam
+                        </Link>
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onSelect={() => copyExamLink(exam)}>
+                        <Copy />
+                        Copy link
+                      </DropdownMenuItem>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem
+                        variant="destructive"
+                        disabled={isPending}
+                        onSelect={() => setDeleteTarget(exam)}
+                      >
+                        <Trash2 />
+                        Delete exam
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
 
       <DraftEmailDialog
         open={emailOpen}

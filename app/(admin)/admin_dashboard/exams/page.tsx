@@ -272,17 +272,13 @@ async function ExamsDashboard() {
         </Card>
       </section>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>All exams</CardTitle>
-          <CardDescription>
-            {total === 0
-              ? "Create your first exam to get started."
-              : `${total} exam${total === 1 ? "" : "s"} in this workspace.`}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {total === 0 ? (
+      {total === 0 ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>All exams</CardTitle>
+            <CardDescription>Create your first exam to get started.</CardDescription>
+          </CardHeader>
+          <CardContent>
             <div className="border-border flex flex-col items-center gap-3 rounded-lg border border-dashed px-6 py-10 text-center">
               <p className="text-sm font-medium">No exams yet</p>
               <p className="text-muted-foreground max-w-sm text-sm">
@@ -296,15 +292,16 @@ async function ExamsDashboard() {
                 </Link>
               </Button>
             </div>
-          ) : (
-            <ExamsTable
-              exams={tableRows}
-              students={students}
-              appOrigin={appOrigin}
-            />
-          )}
-        </CardContent>
-      </Card>
+          </CardContent>
+        </Card>
+      ) : (
+        <ExamsTable
+          exams={tableRows}
+          students={students}
+          appOrigin={appOrigin}
+          total={total}
+        />
+      )}
     </>
   );
 }
