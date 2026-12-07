@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  BookOpen,
   CalendarDays,
   ChartLine,
   ChevronRight,
@@ -15,16 +14,11 @@ import {
   LayoutGrid,
   LayoutPanelTop,
   ListFilter,
-  ListTodo,
   LogIn,
   LogOut,
-  School,
   Settings,
-  StickyNote,
   Table2,
   TrendingUp,
-  Users,
-  Workflow,
   type LucideIcon,
 } from "lucide-react";
 
@@ -72,38 +66,6 @@ type NavGroup = {
   items: NavItem[];
 };
 
-type Favorite = {
-  title: string;
-  type: string;
-  letter: string;
-  toneClassName: string;
-};
-
-/**
- * Placeholder pinned items. Kept as data so real favorites can be swapped in
- * without touching the layout, mirroring the reference sidebar.
- */
-const favorites: Favorite[] = [
-  {
-    title: "Biology 101",
-    type: "Exam",
-    letter: "B",
-    toneClassName: "bg-brand/10 text-brand",
-  },
-  {
-    title: "Aisha Rahman",
-    type: "Student",
-    letter: "A",
-    toneClassName: "bg-info/10 text-info",
-  },
-  {
-    title: "Midterm results",
-    type: "Result",
-    letter: "M",
-    toneClassName: "bg-success/10 text-success",
-  },
-];
-
 const navGroups: NavGroup[] = [
   {
     label: "Dashboard",
@@ -131,55 +93,6 @@ const navGroups: NavGroup[] = [
         href: "/admin_dashboard/questions",
         icon: ListFilter,
         iconClassName: "text-brand",
-      },
-    ],
-  },
-  {
-    label: "Exams",
-    items: [
-      {
-        title: "Students",
-        href: "/admin_dashboard/students",
-        icon: Users,
-        iconClassName: "text-brand",
-      },
-      {
-        title: "Classes",
-        href: "/admin_dashboard/classes",
-        icon: School,
-        iconClassName: "text-info",
-      },
-      {
-        title: "Subjects",
-        href: "/admin_dashboard/subjects",
-        icon: BookOpen,
-        iconClassName: "text-danger",
-      },
-    ],
-  },
-  {
-    label: "Workspace",
-    items: [
-      {
-        title: "Sessions",
-        href: "/admin_dashboard/sessions",
-        icon: ListTodo,
-        iconClassName: "text-success",
-      },
-      {
-        title: "Submissions",
-        href: "/admin_dashboard/submissions",
-        icon: StickyNote,
-        iconClassName: "text-info",
-      },
-      {
-        title: "Automations",
-        icon: Workflow,
-        iconClassName: "text-warning",
-        children: [
-          { title: "Rules", href: "/admin_dashboard/automations/rules" },
-          { title: "Templates", href: "/admin_dashboard/automations/templates" },
-        ],
       },
     ],
   },
@@ -311,43 +224,6 @@ function AdminSidebarFooter() {
   );
 }
 
-function FavoritesGroup() {
-  return (
-    <SidebarGroup>
-      <SidebarGroupLabel className="h-7 rounded-[6px] text-[11px]">
-        Favorites
-      </SidebarGroupLabel>
-      <SidebarGroupContent>
-        <SidebarMenu>
-          {favorites.map((favorite) => (
-            <SidebarMenuItem key={favorite.title}>
-              <SidebarMenuButton
-                asChild
-                className="rounded-[6px] text-sidebar-foreground/70"
-              >
-                <Link href="/admin_dashboard">
-                  <span
-                    className={cn(
-                      "flex size-4 shrink-0 items-center justify-center rounded-sm text-[9px] font-semibold uppercase",
-                      favorite.toneClassName
-                    )}
-                  >
-                    {favorite.letter}
-                  </span>
-                  <span>{favorite.title}</span>
-                  <span className="text-sidebar-foreground/70 ml-auto text-xs">
-                    {favorite.type}
-                  </span>
-                </Link>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-          ))}
-        </SidebarMenu>
-      </SidebarGroupContent>
-    </SidebarGroup>
-  );
-}
-
 function NavGroup({ group, pathname }: { group: NavGroup; pathname: string }) {
   return (
     <SidebarGroup>
@@ -439,7 +315,6 @@ export function AdminSidebar() {
     <Sidebar collapsible="icon" variant="sidebar" className="group-data-[side=left]:border-r-0">
       <AdminSidebarHeader />
       <SidebarContent>
-        <FavoritesGroup />
         {navGroups.map((group) => (
           <NavGroup key={group.label} group={group} pathname={pathname} />
         ))}

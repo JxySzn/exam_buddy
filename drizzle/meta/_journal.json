@@ -8,6 +8,13 @@
       "when": 1796085613327,
       "tag": "0000_great_jazinda",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796630962393,
+      "tag": "0001_wealthy_freak",
+      "breakpoints": true
     }
   ]
 }
