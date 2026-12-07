@@ -13,7 +13,12 @@ import {
 } from "@/lib/auth/definitions";
 import { hashPassword, verifyPassword } from "@/lib/auth/password";
 import { createSession, deleteSession } from "@/lib/auth/session";
-import { generateOtpCode, setOtp, verifyOtp } from "@/lib/auth/otp-store";
+import {
+  clearOtp,
+  generateOtpCode,
+  setOtp,
+  verifyOtp,
+} from "@/lib/auth/otp-store";
 import { getHomePath, isPathAllowedForRole } from "@/lib/auth/roles";
 
 function getSafeNextPath(next: FormDataEntryValue | null) {
@@ -31,6 +36,33 @@ function getRedirectPath(role: "admin" | "student", next?: FormDataEntryValue | 
   }
 
   return getHomePath(role);
+}
+
+async function sendVerificationEmail(
+  email: string,
+  code: string,
+): Promise<{ error?: string }> {
+  const apiKey = process.env.RESEND_API_KEY;
+  if (!apiKey) {
+    return { error: "RESEND_API_KEY is not configured on the server." };
+  }
+
+  try {
+    const resend = new Resend(apiKey);
+    const from = process.env.RESEND_FROM_EMAIL || "support@exambuddy.app";
+    const { error } = await resend.emails.send({
+      from,
+      to: email,
+      subject: "Your exam_buddy verification code",
+      html: `<p>Your verification code is: <strong>${code}</strong></p><p>This code expires in 10 minutes.</p>`,
+    });
+    if (error) {
+      return { error: error.message || "Failed to send email." };
+    }
+    return {};
+  } catch {
+    return { error: "Failed to send verification email. Please try again." };
+  }
 }
 
 export async function signup(
@@ -69,36 +101,27 @@ export async function signup(
 
   const passwordHash = await hashPassword(password);
 
-  let insertedUser: { id: string; role: "admin" | "student" } | undefined;
-  try {
-    [insertedUser] = await db
-      .insert(users)
-      .values({
-        name,
-        email: normalizedEmail,
-        passwordHash,
-        role: "student",
-      })
-      .returning({
-        id: users.id,
-        role: users.role,
-      });
-  } catch {
-    return {
-      message: "Could not create your account. Please try again.",
-    };
+  // Defer account creation until the email is verified via OTP.
+  const code = generateOtpCode();
+  setOtp(normalizedEmail, code, {
+    intent: "signup",
+    signup: { name, passwordHash },
+  });
+
+  const sendResult = await sendVerificationEmail(normalizedEmail, code);
+  if (sendResult.error) {
+    clearOtp(normalizedEmail);
+    return { message: sendResult.error };
   }
 
-  if (!insertedUser) {
-    return {
-      message: "Could not create your account. Please try again.",
-    };
-  }
+  const params = new URLSearchParams({
+    email: normalizedEmail,
+    intent: "signup",
+  });
 
-  await createSession(insertedUser.id, insertedUser.role);
   return {
-    success: "Account created. Welcome to exam_buddy!",
-    redirectTo: getRedirectPath(insertedUser.role, formData.get("next")),
+    success: "We sent a verification code to your email.",
+    redirectTo: `/otp?${params.toString()}`,
   };
 }
 
@@ -160,6 +183,7 @@ export type OtpState = {
   error?: string;
   success?: string;
   sent?: boolean;
+  redirectTo?: string;
 } | undefined;
 
 export async function sendOtpAction(
@@ -171,30 +195,16 @@ export async function sendOtpAction(
     return { error: "Please enter a valid email address." };
   }
 
-  const apiKey = process.env.RESEND_API_KEY;
-  if (!apiKey) {
-    return { error: "RESEND_API_KEY is not configured on the server." };
-  }
-
+  const intent = formData.get("intent") === "signup" ? "signup" : "reset";
   const code = generateOtpCode();
-  setOtp(email, code);
+  setOtp(email, code, { intent });
 
-  try {
-    const resend = new Resend(apiKey);
-    const from = process.env.RESEND_FROM_EMAIL || "support@exambuddy.app";
-    const { error } = await resend.emails.send({
-      from,
-      to: email,
-      subject: "Your exam_buddy verification code",
-      html: `<p>Your verification code is: <strong>${code}</strong></p><p>This code expires in 10 minutes.</p>`,
-    });
-    if (error) {
-      return { error: error.message || "Failed to send email." };
-    }
-    return { sent: true, success: "Code sent. Check your email." };
-  } catch {
-    return { error: "Failed to send verification email. Please try again." };
+  const sendResult = await sendVerificationEmail(email, code);
+  if (sendResult.error) {
+    return { error: sendResult.error };
   }
+
+  return { sent: true, success: "Code sent. Check your email." };
 }
 
 export async function verifyOtpAction(
@@ -213,5 +223,47 @@ export async function verifyOtpAction(
   if (!result.ok) {
     return { error: result.message };
   }
+
+  if (result.entry.intent === "signup") {
+    const pendingSignup = result.entry.signup;
+    if (!pendingSignup) {
+      return {
+        error: "Your signup session expired. Please sign up again.",
+      };
+    }
+
+    let insertedUser: { id: string; role: "admin" | "student" } | undefined;
+    try {
+      [insertedUser] = await db
+        .insert(users)
+        .values({
+          name: pendingSignup.name,
+          email,
+          passwordHash: pendingSignup.passwordHash,
+          role: "student",
+        })
+        .returning({
+          id: users.id,
+          role: users.role,
+        });
+    } catch {
+      return {
+        error: "Could not create your account. Please try again.",
+      };
+    }
+
+    if (!insertedUser) {
+      return {
+        error: "Could not create your account. Please try again.",
+      };
+    }
+
+    await createSession(insertedUser.id, insertedUser.role);
+    return {
+      success: "Account created. Welcome to exam_buddy!",
+      redirectTo: getHomePath(insertedUser.role),
+    };
+  }
+
   return { success: "Verified successfully." };
 }

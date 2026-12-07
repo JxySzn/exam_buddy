@@ -25,7 +25,13 @@ import {
 } from "@/components/ui/input-otp";
 import { useAuthToasts } from "@/lib/auth/use-auth-toasts";
 
-export function OtpVerifyForm({ email }: { email: string }) {
+export function OtpVerifyForm({
+  email,
+  intent = "reset",
+}: {
+  email: string;
+  intent?: "signup" | "reset";
+}) {
   const [verifyState, verifyAction, verifyPending] = useActionState<OtpState, FormData>(
     verifyOtpAction,
     undefined,
@@ -87,10 +93,12 @@ export function OtpVerifyForm({ email }: { email: string }) {
 
           <CardHeader className="relative justify-center gap-2 px-6 text-center">
             <CardTitle className="text-3xl font-bold tracking-tight">
-              Enter verification code
+              {intent === "signup" ? "Verify your email" : "Enter verification code"}
             </CardTitle>
             <CardDescription>
-              {email ? `We sent a 6-digit code to ${email}.` : "Enter the 6-digit code sent to your email."}
+              {email
+                ? `We sent a 6-digit code to ${email}.`
+                : "Enter the 6-digit code sent to your email."}
             </CardDescription>
           </CardHeader>
 
@@ -100,9 +108,9 @@ export function OtpVerifyForm({ email }: { email: string }) {
                 <p className="text-destructive text-center text-sm">
                   Missing email. Please go back and request a code.
                 </p>
-                <Link href="/forgot" className="block">
+                <Link href={intent === "signup" ? "/signup" : "/forgot"} className="block">
                   <Button variant="outline" className="w-full">
-                    Go to Forgot password
+                    {intent === "signup" ? "Go back to sign up" : "Go to Forgot password"}
                   </Button>
                 </Link>
               </div>
@@ -111,6 +119,7 @@ export function OtpVerifyForm({ email }: { email: string }) {
                 <form action={verifyAction} noValidate className="space-y-4">
                   <input type="hidden" name="email" value={email} />
                   <input type="hidden" name="code" value={code} />
+                  <input type="hidden" name="intent" value={intent} />
                   <FieldGroup className="gap-4">
                     <Field>
                       <FieldLabel htmlFor="otp-code">Verification code</FieldLabel>
@@ -142,6 +151,7 @@ export function OtpVerifyForm({ email }: { email: string }) {
 
                 <form action={sendAction}>
                   <input type="hidden" name="email" value={email} />
+                  <input type="hidden" name="intent" value={intent} />
                   <Button
                     type="submit"
                     variant="outline"

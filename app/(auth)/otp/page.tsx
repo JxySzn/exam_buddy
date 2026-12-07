@@ -11,17 +11,18 @@ export const metadata: Metadata = {
 async function OtpVerifyWithParams({
   searchParams,
 }: {
-  searchParams: Promise<{ email?: string | string[] }>;
+  searchParams: Promise<{ email?: string | string[]; intent?: string | string[] }>;
 }) {
-  const { email } = await searchParams;
+  const { email, intent } = await searchParams;
   const emailValue = typeof email === "string" ? email : "";
-  return <OtpVerifyForm email={emailValue} />;
+  const intentValue = intent === "signup" ? "signup" : "reset";
+  return <OtpVerifyForm email={emailValue} intent={intentValue} />;
 }
 
 export default function OtpPage({
   searchParams,
 }: {
-  searchParams: Promise<{ email?: string | string[] }>;
+  searchParams: Promise<{ email?: string | string[]; intent?: string | string[] }>;
 }) {
   return (
     <Suspense fallback={<div className="flex min-h-screen items-center justify-center bg-background" />}>
