@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
-import { Mail, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
+import { Copy, Mail, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import {
@@ -163,6 +163,15 @@ export function ExamsTable({
     });
   }
 
+  async function copyExamLink(exam: AdminExamRow) {
+    try {
+      await navigator.clipboard.writeText(`${appOrigin}/exam/${exam.id}`);
+      toast.success("Exam link copied.");
+    } catch {
+      toast.error("Could not copy the exam link.");
+    }
+  }
+
   const deleteAttempts = deleteTarget?.attempts ?? 0;
   const bulkAttempts = selectedExams.reduce(
     (sum, exam) => sum + exam.attempts,
@@ -171,33 +180,35 @@ export function ExamsTable({
 
   return (
     <div className="flex flex-col gap-4">
-      {selectedIds.size > 0 ? (
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <span className="text-muted-foreground text-sm">
-            {selectedIds.size} selected
-          </span>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setEmailOpen(true)}
-              disabled={isPending}
-            >
-              <Mail data-icon="inline-start" />
-              Draft email
-            </Button>
-            <Button
-              variant="destructive"
-              size="sm"
-              onClick={() => setBulkDeleteOpen(true)}
-              disabled={isPending}
-            >
-              <Trash2 data-icon="inline-start" />
-              Delete selected
-            </Button>
-          </div>
+      <div className="flex min-h-9 flex-wrap items-center justify-between gap-3">
+        <span
+          className={`text-sm ${selectedIds.size > 0 ? "text-foreground font-medium" : "text-muted-foreground"}`}
+        >
+          {selectedIds.size > 0
+            ? `${selectedIds.size} selected`
+            : "Select exams to email or delete them"}
+        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setEmailOpen(true)}
+            disabled={isPending || selectedIds.size === 0}
+          >
+            <Mail data-icon="inline-start" />
+            Draft email
+          </Button>
+          <Button
+            variant="destructive"
+            size="sm"
+            onClick={() => setBulkDeleteOpen(true)}
+            disabled={isPending || selectedIds.size === 0}
+          >
+            <Trash2 data-icon="inline-start" />
+            Delete selected
+          </Button>
         </div>
-      ) : null}
+      </div>
 
       <Table>
         <TableHeader>
@@ -273,6 +284,10 @@ export function ExamsTable({
                         <Pencil />
                         Edit exam
                       </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => copyExamLink(exam)}>
+                      <Copy />
+                      Copy link
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem

@@ -43,7 +43,7 @@ export function DraftEmailDialog({
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[90vh] flex-col gap-0 p-0 sm:max-w-2xl">
+      <DialogContent className="flex h-[min(90vh,46rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl">
         {open && exams.length > 0 ? (
           <DraftEmailForm
             exams={exams}

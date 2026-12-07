@@ -21,35 +21,37 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 
 import {
+  AttemptOutcomeChart,
   ExamsPerMonthChart,
-  PassRateChart,
   ScoreDistributionChart,
 } from "./exams-charts";
 import { ExamsTable, type AdminExamRow } from "./exams-table";
 
-const examsPerMonth = [
-  { month: "Jul", exams: 3 },
-  { month: "Aug", exams: 5 },
-  { month: "Sep", exams: 4 },
-  { month: "Oct", exams: 6 },
-  { month: "Nov", exams: 3 },
-  { month: "Dec", exams: 3 },
-];
+const SCORE_BUCKETS = ["0-19", "20-39", "40-59", "60-79", "80-100"];
 
-const scoreDistribution = [
-  { range: "0-19", students: 4 },
-  { range: "20-39", students: 11 },
-  { range: "40-59", students: 26 },
-  { range: "60-79", students: 58 },
-  { range: "80-100", students: 41 },
-];
+function buildExamSeries(dates: Date[]) {
+  const now = new Date();
+  const months = Array.from({ length: 6 }, (_, index) => {
+    const date = new Date(now.getFullYear(), now.getMonth() - (5 - index), 1);
+    return {
+      key: `${date.getFullYear()}-${date.getMonth()}`,
+      month: new Intl.DateTimeFormat("en-US", { month: "short" }).format(date),
+      exams: 0,
+    };
+  });
 
-const passRate = [
-  { name: "passed", value: 212 },
-  { name: "failed", value: 38 },
-];
+  const buckets = new Map(months.map((entry) => [entry.key, entry]));
+
+  for (const date of dates) {
+    const bucket = buckets.get(`${date.getFullYear()}-${date.getMonth()}`);
+    if (bucket) bucket.exams += 1;
+  }
+
+  return months.map(({ month, exams: count }) => ({ month, exams: count }));
+}
 
 function proctoringSummary(exam: {
   requireCamera: boolean;
@@ -76,13 +78,18 @@ async function ExamsDashboard() {
     .orderBy(desc(exams.createdAt));
 
   const attemptRows = await db
-    .select({ examId: examAttempts.examId, total: count() })
-    .from(examAttempts)
-    .groupBy(examAttempts.examId);
+    .select({
+      examId: examAttempts.examId,
+      status: examAttempts.status,
+      autoSubmitted: examAttempts.autoSubmitted,
+      score: examAttempts.score,
+    })
+    .from(examAttempts);
 
-  const attemptCounts = new Map(
-    attemptRows.map((row) => [row.examId, row.total]),
-  );
+  const attemptCounts = new Map<string, number>();
+  for (const row of attemptRows) {
+    attemptCounts.set(row.examId, (attemptCounts.get(row.examId) ?? 0) + 1);
+  }
 
   const questionTotals = await db
     .select({
@@ -125,16 +132,49 @@ async function ExamsDashboard() {
       status: exam.status,
       createdLabel: formatDate(exam.createdAt),
       proctoring: proctoringSummary(exam),
-      attempts: Number(attemptCounts.get(exam.id) ?? 0),
+      attempts: attemptCounts.get(exam.id) ?? 0,
       questionCount: totals.questionCount,
       totalPoints: totals.totalPoints,
     };
   });
 
+  const pointsByExam = new Map(
+    tableRows.map((row) => [row.id, row.totalPoints]),
+  );
+
+  const scoreCounts = SCORE_BUCKETS.map(() => 0);
+  for (const attempt of attemptRows) {
+    if (attempt.status !== "submitted" || attempt.score === null) continue;
+    const totalPoints = pointsByExam.get(attempt.examId) ?? 0;
+    if (totalPoints <= 0) continue;
+    const percent = Math.min(100, (attempt.score / totalPoints) * 100);
+    const index = Math.min(SCORE_BUCKETS.length - 1, Math.floor(percent / 20));
+    scoreCounts[index] += 1;
+  }
+  const scoreDistribution = SCORE_BUCKETS.map((range, index) => ({
+    range,
+    students: scoreCounts[index],
+  }));
+
+  const outcomeCounts = { submitted: 0, autoSubmitted: 0, inProgress: 0 };
+  for (const attempt of attemptRows) {
+    if (attempt.status === "in_progress") outcomeCounts.inProgress += 1;
+    else if (attempt.autoSubmitted) outcomeCounts.autoSubmitted += 1;
+    else outcomeCounts.submitted += 1;
+  }
+  const attemptOutcomes = [
+    { name: "submitted", value: outcomeCounts.submitted },
+    { name: "autoSubmitted", value: outcomeCounts.autoSubmitted },
+    { name: "inProgress", value: outcomeCounts.inProgress },
+  ];
+
+  const examsPerMonth = buildExamSeries(rows.map((exam) => exam.createdAt));
+
   const total = rows.length;
   const live = rows.filter((exam) => exam.status === "live").length;
   const drafts = rows.filter((exam) => exam.status === "draft").length;
   const completed = rows.filter((exam) => exam.status === "completed").length;
+  const totalAttempts = attemptRows.length;
 
   const stats = [
     {
@@ -153,9 +193,7 @@ async function ExamsDashboard() {
     },
     {
       label: "Attempts",
-      value: String(
-        attemptRows.reduce((sum, row) => sum + Number(row.total), 0),
-      ),
+      value: String(totalAttempts),
       delta: "Across all exams",
       icon: TrendingUp,
       iconClassName: "bg-warning/10 text-warning",
@@ -206,7 +244,7 @@ async function ExamsDashboard() {
         <Card>
           <CardHeader>
             <CardTitle>Exams per month</CardTitle>
-            <CardDescription>Last 6 months</CardDescription>
+            <CardDescription>Created over the last 6 months</CardDescription>
           </CardHeader>
           <CardContent>
             <ExamsPerMonthChart data={examsPerMonth} />
@@ -216,7 +254,7 @@ async function ExamsDashboard() {
         <Card>
           <CardHeader>
             <CardTitle>Score distribution</CardTitle>
-            <CardDescription>All completed exams</CardDescription>
+            <CardDescription>Submitted attempts, % of points</CardDescription>
           </CardHeader>
           <CardContent>
             <ScoreDistributionChart data={scoreDistribution} />
@@ -225,11 +263,11 @@ async function ExamsDashboard() {
 
         <Card>
           <CardHeader>
-            <CardTitle>Pass rate</CardTitle>
-            <CardDescription>Overall outcome</CardDescription>
+            <CardTitle>Attempt outcomes</CardTitle>
+            <CardDescription>How attempts ended</CardDescription>
           </CardHeader>
           <CardContent>
-            <PassRateChart data={passRate} />
+            <AttemptOutcomeChart data={attemptOutcomes} />
           </CardContent>
         </Card>
       </section>
@@ -271,6 +309,15 @@ async function ExamsDashboard() {
   );
 }
 
+function DashboardSkeleton() {
+  return (
+    <div className="flex flex-col gap-6">
+      <Skeleton className="h-24 w-full rounded-xl" />
+      <Skeleton className="h-72 w-full rounded-xl" />
+    </div>
+  );
+}
+
 export default function AdminExamsPage() {
   return (
     <div className="flex flex-1 flex-col gap-6 p-6">
@@ -289,11 +336,7 @@ export default function AdminExamsPage() {
         </Button>
       </div>
 
-      <Suspense
-        fallback={
-          <p className="text-muted-foreground text-sm">Loading exams…</p>
-        }
-      >
+      <Suspense fallback={<DashboardSkeleton />}>
         <ExamsDashboard />
       </Suspense>
     </div>
