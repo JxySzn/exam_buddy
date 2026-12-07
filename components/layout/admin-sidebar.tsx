@@ -1,5 +1,6 @@
 "use client";
 
+import { Suspense } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -273,16 +274,36 @@ function NavGroup({ group, pathname }: { group: NavGroup; pathname: string }) {
   );
 }
 
-export function AdminSidebar() {
+function AdminSidebarNav() {
   const pathname = usePathname();
 
+  return (
+    <>
+      {navGroups.map((group) => (
+        <NavGroup key={group.label} group={group} pathname={pathname} />
+      ))}
+    </>
+  );
+}
+
+function AdminSidebarNavFallback() {
+  return (
+    <>
+      {navGroups.map((group) => (
+        <NavGroup key={group.label} group={group} pathname="" />
+      ))}
+    </>
+  );
+}
+
+export function AdminSidebar() {
   return (
     <Sidebar collapsible="icon" variant="sidebar" className="group-data-[side=left]:border-r-0">
       <AdminSidebarHeader />
       <SidebarContent>
-        {navGroups.map((group) => (
-          <NavGroup key={group.label} group={group} pathname={pathname} />
-        ))}
+        <Suspense fallback={<AdminSidebarNavFallback />}>
+          <AdminSidebarNav />
+        </Suspense>
       </SidebarContent>
       <AdminSidebarFooter />
       <SidebarRail />

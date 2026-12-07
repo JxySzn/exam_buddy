@@ -1,5 +1,6 @@
 "use client";
 
+import { Suspense } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ChartLine } from "lucide-react";
@@ -36,19 +37,37 @@ function fallbackCrumbs(pathname: string): Crumb[] {
     }));
 }
 
-function useBreadcrumbs(): Crumb[] {
+function AdminBreadcrumbs() {
   const pathname = usePathname();
   const normalized =
     pathname.length > 1 && pathname.endsWith("/")
       ? pathname.slice(0, -1)
       : pathname;
+  const crumbs = routeCrumbs[normalized] ?? fallbackCrumbs(normalized);
 
-  return routeCrumbs[normalized] ?? fallbackCrumbs(normalized);
+  return (
+    <>
+      {crumbs.map((crumb, index) => (
+        <span key={`${crumb.label}-${index}`} className="flex items-center gap-2">
+          <span aria-hidden="true" className="hidden sm:inline">
+            /
+          </span>
+          {crumb.href ? (
+            <Link href={crumb.href} className="hover:text-foreground">
+              {crumb.label}
+            </Link>
+          ) : (
+            <span className="text-foreground truncate font-medium">
+              {crumb.label}
+            </span>
+          )}
+        </span>
+      ))}
+    </>
+  );
 }
 
 export function AdminNavbar() {
-  const crumbs = useBreadcrumbs();
-
   return (
     <header className="border-border bg-background/80 sticky top-0 z-20 flex h-16 shrink-0 items-center gap-2 border-b px-4 backdrop-blur-md">
       <SidebarTrigger className="-ml-1" />
@@ -58,22 +77,9 @@ export function AdminNavbar() {
         className="text-muted-foreground flex min-w-0 items-center gap-2 text-sm"
       >
         <span className="hidden sm:inline">Dashboard</span>
-        {crumbs.map((crumb, index) => (
-          <span key={`${crumb.label}-${index}`} className="flex items-center gap-2">
-            <span aria-hidden="true" className="hidden sm:inline">
-              /
-            </span>
-            {crumb.href ? (
-              <Link href={crumb.href} className="hover:text-foreground">
-                {crumb.label}
-              </Link>
-            ) : (
-              <span className="text-foreground truncate font-medium">
-                {crumb.label}
-              </span>
-            )}
-          </span>
-        ))}
+        <Suspense fallback={null}>
+          <AdminBreadcrumbs />
+        </Suspense>
       </nav>
       <div className="ml-auto hidden items-center gap-2 sm:flex">
         <ChartLine className="text-muted-foreground size-4" />
