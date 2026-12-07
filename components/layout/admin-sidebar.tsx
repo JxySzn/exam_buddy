@@ -19,6 +19,7 @@ import {
   Settings,
   Table2,
   TrendingUp,
+  UserCog,
   type LucideIcon,
 } from "lucide-react";
 
@@ -92,6 +93,12 @@ const navGroups: NavGroup[] = [
         title: "Questions",
         href: "/admin_dashboard/questions",
         icon: ListFilter,
+        iconClassName: "text-brand",
+      },
+      {
+        title: "Users",
+        href: "/admin_dashboard/users",
+        icon: UserCog,
         iconClassName: "text-brand",
       },
     ],

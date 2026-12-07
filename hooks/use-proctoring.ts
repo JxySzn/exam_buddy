@@ -212,7 +212,9 @@ export function useProctoring({
       }
 
       try {
-        const mod = (await import("@vladmandic/human")) as unknown as HumanModule;
+        const mod = (await import(
+          "@vladmandic/human/dist/human.esm.js"
+        )) as unknown as HumanModule;
         const human = new mod.Human(HUMAN_CONFIG);
         await human.load();
         if (cancelled) {

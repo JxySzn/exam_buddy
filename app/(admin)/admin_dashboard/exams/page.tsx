@@ -1,11 +1,18 @@
+import { Suspense } from "react";
+import Link from "next/link";
+import { desc, count } from "drizzle-orm";
 import {
   CalendarClock,
   CircleCheck,
   FileQuestion,
+  Plus,
   TrendingUp,
 } from "lucide-react";
 
+import { db } from "@/db";
+import { examAttempts, exams } from "@/db/schema";
 import { SidebarTrigger } from "@/components/ui/sidebar";
+import { Button } from "@/components/ui/button";
 import {
   Card,
   CardAction,
@@ -29,37 +36,6 @@ import {
   ScoreDistributionChart,
 } from "./exams-charts";
 
-const stats = [
-  {
-    label: "Total exams",
-    value: "24",
-    delta: "+3 this month",
-    icon: FileQuestion,
-    iconClassName: "bg-brand/10 text-brand",
-  },
-  {
-    label: "Active now",
-    value: "5",
-    delta: "2 closing today",
-    icon: CalendarClock,
-    iconClassName: "bg-info/10 text-info",
-  },
-  {
-    label: "Average score",
-    value: "76.8%",
-    delta: "+2.1% this month",
-    icon: TrendingUp,
-    iconClassName: "bg-warning/10 text-warning",
-  },
-  {
-    label: "Pass rate",
-    value: "84.8%",
-    delta: "+1.6% this month",
-    icon: CircleCheck,
-    iconClassName: "bg-success/10 text-success",
-  },
-];
-
 const examsPerMonth = [
   { month: "Jul", exams: 3 },
   { month: "Aug", exams: 5 },
@@ -82,18 +58,222 @@ const passRate = [
   { name: "failed", value: 38 },
 ];
 
-const exams = [
-  { exam: "Biology 101 final", subject: "Biology", date: "Dec 02", students: 48, avgScore: "74%", status: "Live" },
-  { exam: "Algebra II midterm", subject: "Mathematics", date: "Dec 04", students: 36, avgScore: "--", status: "Scheduled" },
-  { exam: "World History quiz", subject: "History", date: "Nov 27", students: 52, avgScore: "81%", status: "Completed" },
-  { exam: "Chemistry midterm", subject: "Chemistry", date: "Dec 06", students: 40, avgScore: "--", status: "Scheduled" },
-  { exam: "Literature essay", subject: "English", date: "Nov 21", students: 31, avgScore: "78%", status: "Completed" },
-];
-
 function statusClassName(status: string) {
-  if (status === "Live") return "bg-info/10 text-info";
-  if (status === "Completed") return "bg-success/10 text-success";
+  if (status === "live") return "bg-info/10 text-info";
+  if (status === "completed") return "bg-success/10 text-success";
   return "bg-warning/10 text-warning";
+}
+
+function statusLabel(status: string) {
+  if (status === "live") return "Live";
+  if (status === "completed") return "Completed";
+  return "Draft";
+}
+
+function proctoringSummary(exam: {
+  requireCamera: boolean;
+  autoSubmitOnLeave: boolean;
+  graceSeconds: number;
+}) {
+  const parts: string[] = [];
+  if (exam.requireCamera) parts.push("Camera");
+  if (exam.autoSubmitOnLeave) parts.push(`Auto-submit ${exam.graceSeconds}s`);
+  return parts.length > 0 ? parts.join(" · ") : "Off";
+}
+
+function formatDate(value: Date) {
+  return new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    day: "2-digit",
+  }).format(value);
+}
+
+async function ExamsDashboard() {
+  const rows = await db
+    .select()
+    .from(exams)
+    .orderBy(desc(exams.createdAt));
+
+  const attemptRows = await db
+    .select({ examId: examAttempts.examId, total: count() })
+    .from(examAttempts)
+    .groupBy(examAttempts.examId);
+
+  const attemptCounts = new Map(
+    attemptRows.map((row) => [row.examId, row.total]),
+  );
+
+  const total = rows.length;
+  const live = rows.filter((exam) => exam.status === "live").length;
+  const drafts = rows.filter((exam) => exam.status === "draft").length;
+  const completed = rows.filter((exam) => exam.status === "completed").length;
+
+  const stats = [
+    {
+      label: "Total exams",
+      value: String(total),
+      delta: `${drafts} draft${drafts === 1 ? "" : "s"}`,
+      icon: FileQuestion,
+      iconClassName: "bg-brand/10 text-brand",
+    },
+    {
+      label: "Live now",
+      value: String(live),
+      delta: "Open to students",
+      icon: CalendarClock,
+      iconClassName: "bg-info/10 text-info",
+    },
+    {
+      label: "Attempts",
+      value: String(
+        attemptRows.reduce((sum, row) => sum + Number(row.total), 0),
+      ),
+      delta: "Across all exams",
+      icon: TrendingUp,
+      iconClassName: "bg-warning/10 text-warning",
+    },
+    {
+      label: "Completed",
+      value: String(completed),
+      delta: "Closed exams",
+      icon: CircleCheck,
+      iconClassName: "bg-success/10 text-success",
+    },
+  ];
+
+  return (
+    <>
+      <section
+        aria-label="Key metrics"
+        className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
+      >
+        {stats.map((stat) => {
+          const Icon = stat.icon;
+          return (
+            <Card key={stat.label} size="sm">
+              <CardHeader>
+                <CardDescription>{stat.label}</CardDescription>
+                <CardAction>
+                  <span
+                    className={`flex size-8 items-center justify-center rounded-md ${stat.iconClassName}`}
+                  >
+                    <Icon className="size-4" />
+                  </span>
+                </CardAction>
+              </CardHeader>
+              <CardContent>
+                <p className="text-2xl font-semibold tracking-tight">
+                  {stat.value}
+                </p>
+                <p className="text-muted-foreground mt-1 text-xs">
+                  {stat.delta}
+                </p>
+              </CardContent>
+            </Card>
+          );
+        })}
+      </section>
+
+      <section aria-label="Charts" className="grid gap-4 lg:grid-cols-3">
+        <Card>
+          <CardHeader>
+            <CardTitle>Exams per month</CardTitle>
+            <CardDescription>Last 6 months</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ExamsPerMonthChart data={examsPerMonth} />
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Score distribution</CardTitle>
+            <CardDescription>All completed exams</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ScoreDistributionChart data={scoreDistribution} />
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Pass rate</CardTitle>
+            <CardDescription>Overall outcome</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <PassRateChart data={passRate} />
+          </CardContent>
+        </Card>
+      </section>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>All exams</CardTitle>
+          <CardDescription>
+            {total === 0
+              ? "Create your first exam to get started."
+              : `${total} exam${total === 1 ? "" : "s"} in this workspace.`}
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {total === 0 ? (
+            <div className="border-border flex flex-col items-center gap-3 rounded-lg border border-dashed px-6 py-10 text-center">
+              <p className="text-sm font-medium">No exams yet</p>
+              <p className="text-muted-foreground max-w-sm text-sm">
+                Build a multiple-choice exam with camera presence checks and
+                automatic submission when students leave the screen.
+              </p>
+              <Button asChild>
+                <Link href="/admin_dashboard/exams/new">
+                  <Plus className="size-4" />
+                  Create exam
+                </Link>
+              </Button>
+            </div>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Exam</TableHead>
+                  <TableHead>Subject</TableHead>
+                  <TableHead>Created</TableHead>
+                  <TableHead>Proctoring</TableHead>
+                  <TableHead className="text-right">Attempts</TableHead>
+                  <TableHead>Status</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {rows.map((exam) => (
+                  <TableRow key={exam.id}>
+                    <TableCell className="font-medium">{exam.title}</TableCell>
+                    <TableCell className="text-muted-foreground">
+                      {exam.subject}
+                    </TableCell>
+                    <TableCell className="text-muted-foreground">
+                      {formatDate(exam.createdAt)}
+                    </TableCell>
+                    <TableCell className="text-muted-foreground text-xs">
+                      {proctoringSummary(exam)}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      {attemptCounts.get(exam.id) ?? 0}
+                    </TableCell>
+                    <TableCell>
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-xs font-medium ${statusClassName(exam.status)}`}
+                      >
+                        {statusLabel(exam.status)}
+                      </span>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
+    </>
+  );
 }
 
 export default function AdminExamsPage() {
@@ -110,120 +290,29 @@ export default function AdminExamsPage() {
           <span aria-hidden="true">/</span>
           <span className="text-foreground font-medium">Exams</span>
         </nav>
+        <Button asChild size="sm" className="ml-auto">
+          <Link href="/admin_dashboard/exams/new">
+            <Plus className="size-4" />
+            Create exam
+          </Link>
+        </Button>
       </header>
 
       <main className="flex flex-1 flex-col gap-6 p-6">
         <div className="flex flex-col gap-1">
           <h1 className="text-2xl font-semibold tracking-tight">Exams</h1>
           <p className="text-muted-foreground text-sm">
-            Track exam schedules, participation and results.
+            Create exams, choose proctoring rules and track participation.
           </p>
         </div>
 
-        <section
-          aria-label="Key metrics"
-          className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
+        <Suspense
+          fallback={
+            <p className="text-muted-foreground text-sm">Loading exams…</p>
+          }
         >
-          {stats.map((stat) => {
-            const Icon = stat.icon;
-            return (
-              <Card key={stat.label} size="sm">
-                <CardHeader>
-                  <CardDescription>{stat.label}</CardDescription>
-                  <CardAction>
-                    <span
-                      className={`flex size-8 items-center justify-center rounded-md ${stat.iconClassName}`}
-                    >
-                      <Icon className="size-4" />
-                    </span>
-                  </CardAction>
-                </CardHeader>
-                <CardContent>
-                  <p className="text-2xl font-semibold tracking-tight">
-                    {stat.value}
-                  </p>
-                  <p className="text-muted-foreground mt-1 text-xs">
-                    {stat.delta}
-                  </p>
-                </CardContent>
-              </Card>
-            );
-          })}
-        </section>
-
-        <section
-          aria-label="Charts"
-          className="grid gap-4 lg:grid-cols-3"
-        >
-          <Card>
-            <CardHeader>
-              <CardTitle>Exams per month</CardTitle>
-              <CardDescription>Last 6 months</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <ExamsPerMonthChart data={examsPerMonth} />
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle>Score distribution</CardTitle>
-              <CardDescription>All completed exams</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <ScoreDistributionChart data={scoreDistribution} />
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle>Pass rate</CardTitle>
-              <CardDescription>Overall outcome</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <PassRateChart data={passRate} />
-            </CardContent>
-          </Card>
-        </section>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>All exams</CardTitle>
-            <CardDescription>Placeholder data</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Exam</TableHead>
-                  <TableHead>Subject</TableHead>
-                  <TableHead>Date</TableHead>
-                  <TableHead className="text-right">Students</TableHead>
-                  <TableHead className="text-right">Avg. score</TableHead>
-                  <TableHead>Status</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {exams.map((item) => (
-                  <TableRow key={item.exam}>
-                    <TableCell className="font-medium">{item.exam}</TableCell>
-                    <TableCell className="text-muted-foreground">{item.subject}</TableCell>
-                    <TableCell className="text-muted-foreground">{item.date}</TableCell>
-                    <TableCell className="text-right">{item.students}</TableCell>
-                    <TableCell className="text-right">{item.avgScore}</TableCell>
-                    <TableCell>
-                      <span
-                        className={`rounded-full px-2 py-0.5 text-xs font-medium ${statusClassName(item.status)}`}
-                      >
-                        {item.status}
-                      </span>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </CardContent>
-        </Card>
+          <ExamsDashboard />
+        </Suspense>
       </main>
     </div>
   );
