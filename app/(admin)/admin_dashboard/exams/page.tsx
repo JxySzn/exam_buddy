@@ -60,7 +60,8 @@ function proctoringSummary(exam: {
 function formatDate(value: Date) {
   return new Intl.DateTimeFormat("en-US", {
     month: "short",
-    day: "2-digit",
+    day: "numeric",
+    year: "numeric",
   }).format(value);
 }
 
@@ -123,6 +124,7 @@ async function ExamsDashboard() {
       autoSubmitOnLeave: exam.autoSubmitOnLeave,
       graceSeconds: exam.graceSeconds,
       status: exam.status,
+      createdAt: exam.createdAt.toISOString(),
       createdLabel: formatDate(exam.createdAt),
       proctoring: proctoringSummary(exam),
       attempts: attemptCounts.get(exam.id) ?? 0,

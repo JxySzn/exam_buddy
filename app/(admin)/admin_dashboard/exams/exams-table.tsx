@@ -2,7 +2,21 @@
 
 import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
-import { Copy, Mail, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+  CircleCheck,
+  CircleDashed,
+  Copy,
+  Mail,
+  MoreHorizontal,
+  Pencil,
+  Radio,
+  Search,
+  Trash2,
+  X,
+} from "lucide-react";
 import { toast } from "sonner";
 
 import {
@@ -15,6 +29,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -25,6 +40,25 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+} from "@/components/ui/input-group";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   Table,
   TableBody,
@@ -47,6 +81,7 @@ export type AdminExamRow = {
   autoSubmitOnLeave: boolean;
   graceSeconds: number;
   status: "draft" | "live" | "completed";
+  createdAt: string;
   createdLabel: string;
   proctoring: string;
   attempts: number;
@@ -60,16 +95,83 @@ export type StudentOption = {
   email: string;
 };
 
-function statusClassName(status: string) {
+type StatusFilter = "all" | AdminExamRow["status"];
+type SortKey = "title" | "createdAt" | "attempts";
+type SortDirection = "asc" | "desc";
+
+type SortState = {
+  key: SortKey;
+  direction: SortDirection;
+};
+
+function statusBadgeClassName(status: AdminExamRow["status"]) {
   if (status === "live") return "bg-info/10 text-info";
   if (status === "completed") return "bg-success/10 text-success";
   return "bg-warning/10 text-warning";
 }
 
-function statusLabel(status: string) {
-  if (status === "live") return "Live";
-  if (status === "completed") return "Completed";
-  return "Draft";
+const STATUS_META = {
+  live: { label: "Live", Icon: Radio },
+  completed: { label: "Completed", Icon: CircleCheck },
+  draft: { label: "Draft", Icon: CircleDashed },
+} as const;
+
+function StatusBadge({ status }: { status: AdminExamRow["status"] }) {
+  const { label, Icon } = STATUS_META[status];
+  return (
+    <Badge
+      variant="secondary"
+      className={`h-6 gap-1.5 px-2.5 font-semibold ${statusBadgeClassName(status)}`}
+    >
+      <Icon data-icon="inline-start" />
+      {label}
+    </Badge>
+  );
+}
+
+function SortableHead({
+  label,
+  sortKey,
+  sort,
+  onSort,
+  className,
+}: {
+  label: string;
+  sortKey: SortKey;
+  sort: SortState;
+  onSort: (key: SortKey) => void;
+  className?: string;
+}) {
+  const active = sort.key === sortKey;
+  const Icon = !active
+    ? ArrowUpDown
+    : sort.direction === "asc"
+      ? ArrowUp
+      : ArrowDown;
+
+  return (
+    <TableHead
+      className={className}
+      aria-sort={
+        active ? (sort.direction === "asc" ? "ascending" : "descending") : "none"
+      }
+    >
+      <button
+        type="button"
+        onClick={() => onSort(sortKey)}
+        className="text-foreground hover:text-foreground/80 focus-visible:ring-ring/50 -mx-1 inline-flex items-center gap-1.5 rounded-md px-1 py-0.5 text-[13px] font-semibold transition-colors focus-visible:ring-2 focus-visible:outline-none"
+      >
+        {label}
+        <Icon
+          className={
+            active
+              ? "text-foreground size-3.5"
+              : "text-muted-foreground/60 size-3.5"
+          }
+        />
+      </button>
+    </TableHead>
+  );
 }
 
 export function ExamsTable({
@@ -83,12 +185,47 @@ export function ExamsTable({
   appOrigin: string;
   total: number;
 }) {
+  const [query, setQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  const [sort, setSort] = useState<SortState>({
+    key: "createdAt",
+    direction: "desc",
+  });
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [emailOpen, setEmailOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<AdminExamRow | null>(null);
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
 
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const rows = exams.filter((exam) => {
+      const matchesStatus =
+        statusFilter === "all" || exam.status === statusFilter;
+      const matchesQuery =
+        q.length === 0 ||
+        exam.title.toLowerCase().includes(q) ||
+        exam.subject.toLowerCase().includes(q);
+      return matchesStatus && matchesQuery;
+    });
+
+    const direction = sort.direction === "asc" ? 1 : -1;
+    return [...rows].sort((a, b) => {
+      if (sort.key === "attempts") return (a.attempts - b.attempts) * direction;
+      if (sort.key === "createdAt") {
+        return (
+          (new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()) *
+          direction
+        );
+      }
+      return (
+        a.title.localeCompare(b.title, undefined, { sensitivity: "base" }) *
+        direction
+      );
+    });
+  }, [exams, query, statusFilter, sort]);
+
+  // Only count selections that still exist after a delete/refresh.
   const existingIds = useMemo(
     () => new Set(exams.map((exam) => exam.id)),
     [exams],
@@ -102,8 +239,13 @@ export function ExamsTable({
     [exams, selectedIds],
   );
 
-  const allSelected = exams.length > 0 && selectedIds.size === exams.length;
-  const someSelected = selectedIds.size > 0 && !allSelected;
+  const visibleIds = filtered.map((exam) => exam.id);
+  const selectedVisibleCount = visibleIds.filter((id) =>
+    selectedIds.has(id),
+  ).length;
+  const allVisibleSelected =
+    visibleIds.length > 0 && selectedVisibleCount === visibleIds.length;
+  const someVisibleSelected = selectedVisibleCount > 0 && !allVisibleSelected;
 
   function toggleOne(id: string, checked: boolean) {
     setSelected((previous) => {
@@ -115,7 +257,26 @@ export function ExamsTable({
   }
 
   function toggleAll(checked: boolean) {
-    setSelected(checked ? new Set(exams.map((exam) => exam.id)) : new Set());
+    setSelected((previous) => {
+      const next = new Set(previous);
+      for (const id of visibleIds) {
+        if (checked) next.add(id);
+        else next.delete(id);
+      }
+      return next;
+    });
+  }
+
+  function toggleSort(key: SortKey) {
+    setSort((current) => {
+      if (current.key === key) {
+        return {
+          key,
+          direction: current.direction === "asc" ? "desc" : "asc",
+        };
+      }
+      return { key, direction: key === "title" ? "asc" : "desc" };
+    });
   }
 
   function clearSelection(ids: string[]) {
@@ -182,147 +343,232 @@ export function ExamsTable({
 
   return (
     <div className="flex flex-col gap-4">
-      {/* Header: title + description, above everything */}
+      {/* Label for the table, styled after the reference dashboard. */}
       <div className="flex flex-col gap-1">
-        <h2 className="font-heading text-base leading-snug font-medium">
-          All exams
-        </h2>
+        <h2 className="text-2xl font-bold tracking-tight">All exams</h2>
         <p className="text-muted-foreground text-sm">
-          {total} exam{total === 1 ? "" : "s"} in this workspace.
+          {filtered.length === total
+            ? total === 1
+              ? "View and manage the exam in this workspace, including drafts, live and completed."
+              : `View and manage all ${total} exams in this workspace, including drafts, live and completed.`
+            : `Showing ${filtered.length} of ${total} exam${total === 1 ? "" : "s"}.`}
         </p>
       </div>
 
-      {/* Toolbar bar: actions above the table */}
-      <div className="flex min-h-9 flex-wrap items-center justify-between gap-3 rounded-xl border bg-muted/30 p-2">
-        <span
-          className={`px-1 text-sm ${selectedIds.size > 0 ? "text-foreground font-medium" : "text-muted-foreground"}`}
-        >
-          {selectedIds.size > 0
-            ? `${selectedIds.size} selected`
-            : "Select exams to email or delete them"}
-        </span>
-        <div className="flex shrink-0 items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setEmailOpen(true)}
-            disabled={isPending || selectedIds.size === 0}
+      {/* Toolbar: search and filter on the left, bulk actions when needed. */}
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-1 flex-col gap-2 sm:flex-row sm:items-center">
+          <InputGroup className="w-full sm:max-w-xs">
+            <InputGroupAddon>
+              <Search />
+            </InputGroupAddon>
+            <InputGroupInput
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Search by exam or subject..."
+              aria-label="Search exams"
+            />
+            {query.length > 0 && (
+              <InputGroupAddon align="inline-end">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  onClick={() => setQuery("")}
+                  aria-label="Clear search"
+                >
+                  <X />
+                </Button>
+              </InputGroupAddon>
+            )}
+          </InputGroup>
+
+          <Select
+            value={statusFilter}
+            onValueChange={(value) => setStatusFilter(value as StatusFilter)}
           >
-            <Mail data-icon="inline-start" />
-            Draft email
-          </Button>
-          <Button
-            variant="destructive"
-            size="sm"
-            onClick={() => setBulkDeleteOpen(true)}
-            disabled={isPending || selectedIds.size === 0}
-          >
-            <Trash2 data-icon="inline-start" />
-            Delete{selectedIds.size > 0 ? ` (${selectedIds.size})` : ""}
-          </Button>
+            <SelectTrigger
+              size="default"
+              className="w-full sm:w-[160px]"
+              aria-label="Filter by status"
+            >
+              <SelectValue placeholder="All statuses" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All statuses</SelectItem>
+              <SelectItem value="live">Live</SelectItem>
+              <SelectItem value="draft">Drafts</SelectItem>
+              <SelectItem value="completed">Completed</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
+
+        {selectedIds.size > 0 && (
+          <div className="flex items-center gap-2">
+            <span className="text-muted-foreground text-sm whitespace-nowrap">
+              {selectedIds.size} selected
+            </span>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setEmailOpen(true)}
+              disabled={isPending}
+            >
+              <Mail data-icon="inline-start" />
+              Draft email
+            </Button>
+            <Button
+              variant="destructive"
+              size="sm"
+              onClick={() => setBulkDeleteOpen(true)}
+              disabled={isPending}
+            >
+              <Trash2 data-icon="inline-start" />
+              Delete
+            </Button>
+          </div>
+        )}
       </div>
 
-      {/* Table in its own container */}
-      <div className="overflow-hidden rounded-xl border">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead className="w-10">
-                <Checkbox
-                  aria-label="Select all exams"
-                  checked={
-                    allSelected ? true : someSelected ? "indeterminate" : false
-                  }
-                  onCheckedChange={(checked) => toggleAll(checked === true)}
-                />
-              </TableHead>
-              <TableHead>Exam</TableHead>
-              <TableHead>Created</TableHead>
-              <TableHead>Proctoring</TableHead>
-              <TableHead className="text-right">Attempts</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead className="w-10 text-right">
-                <span className="sr-only">Actions</span>
-              </TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {exams.map((exam) => (
-              <TableRow
-                key={exam.id}
-                data-state={selectedIds.has(exam.id) ? "selected" : undefined}
-              >
-                <TableCell>
+      {/* Table in its own card, full-bleed like the reference. */}
+      <div className="bg-card overflow-hidden rounded-xl border">
+        {filtered.length === 0 ? (
+          <Empty className="border-0 py-12">
+            <EmptyHeader>
+              <EmptyMedia variant="icon">
+                <Search />
+              </EmptyMedia>
+              <EmptyTitle>No exams found</EmptyTitle>
+              <EmptyDescription>
+                Try a different search term or status filter.
+              </EmptyDescription>
+            </EmptyHeader>
+          </Empty>
+        ) : (
+          <Table>
+            <TableHeader className="bg-muted [&_tr]:border-b">
+              <TableRow className="hover:bg-transparent">
+                <TableHead className="w-12 px-4">
                   <Checkbox
-                    aria-label={`Select ${exam.title}`}
-                    checked={selectedIds.has(exam.id)}
-                    onCheckedChange={(checked) =>
-                      toggleOne(exam.id, checked === true)
+                    aria-label="Select all visible exams"
+                    checked={
+                      allVisibleSelected
+                        ? true
+                        : someVisibleSelected
+                          ? "indeterminate"
+                          : false
                     }
+                    onCheckedChange={(checked) => toggleAll(checked === true)}
                   />
-                </TableCell>
-                <TableCell>
-                  <div className="flex min-w-0 flex-col gap-0.5">
-                    <span className="truncate font-medium">{exam.title}</span>
-                    <span className="text-muted-foreground truncate text-xs">
-                      {exam.subject}
-                    </span>
-                  </div>
-                </TableCell>
-                <TableCell className="text-muted-foreground">
-                  {exam.createdLabel}
-                </TableCell>
-                <TableCell className="text-muted-foreground text-xs">
-                  {exam.proctoring}
-                </TableCell>
-                <TableCell className="text-right">{exam.attempts}</TableCell>
-                <TableCell>
-                  <span
-                    className={`rounded-full px-2 py-0.5 text-xs font-medium ${statusClassName(exam.status)}`}
-                  >
-                    {statusLabel(exam.status)}
-                  </span>
-                </TableCell>
-                <TableCell className="text-right">
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        aria-label={`Open actions for ${exam.title}`}
-                      >
-                        <MoreHorizontal />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="w-44">
-                      <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                      <DropdownMenuItem asChild>
-                        <Link href={`/admin_dashboard/exams/${exam.id}/edit`}>
-                          <Pencil />
-                          Edit exam
-                        </Link>
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onSelect={() => copyExamLink(exam)}>
-                        <Copy />
-                        Copy link
-                      </DropdownMenuItem>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem
-                        variant="destructive"
-                        disabled={isPending}
-                        onSelect={() => setDeleteTarget(exam)}
-                      >
-                        <Trash2 />
-                        Delete exam
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </TableCell>
+                </TableHead>
+                <SortableHead
+                  label="Exam"
+                  sortKey="title"
+                  sort={sort}
+                  onSort={toggleSort}
+                  className="px-4"
+                />
+                <SortableHead
+                  label="Created"
+                  sortKey="createdAt"
+                  sort={sort}
+                  onSort={toggleSort}
+                  className="px-4"
+                />
+                <TableHead className="px-4 text-[13px] font-semibold">
+                  Proctoring
+                </TableHead>
+                <SortableHead
+                  label="Attempts"
+                  sortKey="attempts"
+                  sort={sort}
+                  onSort={toggleSort}
+                  className="px-4"
+                />
+                <TableHead className="px-4 text-[13px] font-semibold">
+                  Status
+                </TableHead>
+                <TableHead className="w-12 px-4 text-right">
+                  <span className="sr-only">Actions</span>
+                </TableHead>
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+            </TableHeader>
+            <TableBody>
+              {filtered.map((exam) => (
+                <TableRow
+                  key={exam.id}
+                  className="hover:bg-muted/40"
+                  data-state={selectedIds.has(exam.id) ? "selected" : undefined}
+                >
+                  <TableCell className="px-4 py-3">
+                    <Checkbox
+                      aria-label={`Select ${exam.title}`}
+                      checked={selectedIds.has(exam.id)}
+                      onCheckedChange={(checked) =>
+                        toggleOne(exam.id, checked === true)
+                      }
+                    />
+                  </TableCell>
+                  <TableCell className="px-4 py-3">
+                    <div className="flex min-w-0 flex-col gap-0.5">
+                      <span className="truncate font-medium">{exam.title}</span>
+                      <span className="text-muted-foreground truncate text-xs">
+                        {exam.subject}
+                      </span>
+                    </div>
+                  </TableCell>
+                  <TableCell className="text-muted-foreground px-4 py-3">
+                    {exam.createdLabel}
+                  </TableCell>
+                  <TableCell className="text-muted-foreground px-4 py-3 text-xs">
+                    {exam.proctoring}
+                  </TableCell>
+                  <TableCell className="px-4 py-3 tabular-nums">
+                    {exam.attempts}
+                  </TableCell>
+                  <TableCell className="px-4 py-3">
+                    <StatusBadge status={exam.status} />
+                  </TableCell>
+                  <TableCell className="px-4 py-3 text-right">
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button
+                          variant="ghost"
+                          size="icon-sm"
+                          aria-label={`Open actions for ${exam.title}`}
+                        >
+                          <MoreHorizontal />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" className="w-44">
+                        <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                        <DropdownMenuItem asChild>
+                          <Link href={`/admin_dashboard/exams/${exam.id}/edit`}>
+                            <Pencil />
+                            Edit exam
+                          </Link>
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onSelect={() => copyExamLink(exam)}>
+                          <Copy />
+                          Copy link
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem
+                          variant="destructive"
+                          disabled={isPending}
+                          onSelect={() => setDeleteTarget(exam)}
+                        >
+                          <Trash2 />
+                          Delete exam
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
       </div>
 
       <DraftEmailDialog
