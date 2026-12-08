@@ -1,13 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { asc, count, desc, eq, sum } from "drizzle-orm";
-import {
-  CalendarClock,
-  CircleCheck,
-  FileQuestion,
-  Plus,
-  TrendingUp,
-} from "lucide-react";
+import { Plus } from "lucide-react";
 
 import { db } from "@/db";
 import { examAttempts, exams, questions, users } from "@/db/schema";
@@ -15,7 +9,6 @@ import { getAppOrigin } from "@/lib/app-url";
 import { Button } from "@/components/ui/button";
 import {
   Card,
-  CardAction,
   CardContent,
   CardDescription,
   CardHeader,
@@ -181,29 +174,21 @@ async function ExamsDashboard() {
       label: "Total exams",
       value: String(total),
       delta: `${drafts} draft${drafts === 1 ? "" : "s"}`,
-      icon: FileQuestion,
-      iconClassName: "bg-brand/10 text-brand",
     },
     {
       label: "Live now",
       value: String(live),
       delta: "Open to students",
-      icon: CalendarClock,
-      iconClassName: "bg-info/10 text-info",
     },
     {
       label: "Attempts",
       value: String(totalAttempts),
       delta: "Across all exams",
-      icon: TrendingUp,
-      iconClassName: "bg-warning/10 text-warning",
     },
     {
       label: "Completed",
       value: String(completed),
       delta: "Closed exams",
-      icon: CircleCheck,
-      iconClassName: "bg-success/10 text-success",
     },
   ];
 
@@ -211,33 +196,17 @@ async function ExamsDashboard() {
     <>
       <section
         aria-label="Key metrics"
-        className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
+        className="bg-border grid gap-px overflow-hidden rounded-xl border sm:grid-cols-2 xl:grid-cols-4"
       >
-        {stats.map((stat) => {
-          const Icon = stat.icon;
-          return (
-            <Card key={stat.label} size="sm">
-              <CardHeader>
-                <CardDescription>{stat.label}</CardDescription>
-                <CardAction>
-                  <span
-                    className={`flex size-8 items-center justify-center rounded-md ${stat.iconClassName}`}
-                  >
-                    <Icon className="size-4" />
-                  </span>
-                </CardAction>
-              </CardHeader>
-              <CardContent>
-                <p className="text-2xl font-semibold tracking-tight">
-                  {stat.value}
-                </p>
-                <p className="text-muted-foreground mt-1 text-xs">
-                  {stat.delta}
-                </p>
-              </CardContent>
-            </Card>
-          );
-        })}
+        {stats.map((stat) => (
+          <div key={stat.label} className="bg-card flex flex-col gap-3 p-5">
+            <span className="text-muted-foreground text-sm">{stat.label}</span>
+            <span className="text-3xl tracking-tight tabular-nums">
+              {stat.value}
+            </span>
+            <span className="text-muted-foreground text-xs">{stat.delta}</span>
+          </div>
+        ))}
       </section>
 
       <section aria-label="Charts" className="grid gap-4 lg:grid-cols-3">

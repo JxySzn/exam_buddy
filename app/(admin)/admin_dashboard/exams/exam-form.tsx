@@ -1,8 +1,9 @@
 "use client";
 
-import { useActionState, useMemo, useState } from "react";
+import { useActionState, useMemo, useState, type FormEvent } from "react";
 import { Info, Plus, Trash2 } from "lucide-react";
 
+import { QuestionPager } from "@/components/exams/question-pager";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -47,6 +48,13 @@ function emptyQuestion(): QuestionDraft {
   };
 }
 
+function isQuestionComplete(question: QuestionDraft) {
+  return (
+    question.prompt.trim().length > 0 &&
+    question.options.every((option) => option.label.trim().length > 0)
+  );
+}
+
 function FieldError({ messages }: { messages?: string[] }) {
   if (!messages || messages.length === 0) return null;
   return (
@@ -84,12 +92,16 @@ export function ExamForm({
         }))
       : [emptyQuestion()],
   );
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [questionError, setQuestionError] = useState<string | null>(null);
   const [requireCamera, setRequireCamera] = useState(
     initialValues?.requireCamera ?? true,
   );
   const [autoSubmitOnLeave, setAutoSubmitOnLeave] = useState(
     initialValues?.autoSubmitOnLeave ?? true,
   );
+
+  const question = questions[activeIndex] ?? questions[0];
 
   const updateQuestion = (index: number, patch: Partial<QuestionDraft>) => {
     setQuestions((current) =>
@@ -169,18 +181,43 @@ export function ExamForm({
 
   const addQuestion = () => {
     setQuestions((current) => [...current, emptyQuestion()]);
+    setActiveIndex(questions.length);
   };
 
   const removeQuestion = (index: number) => {
+    if (questions.length <= 1) return;
     setQuestions((current) =>
-      current.length <= 1
-        ? current
-        : current.filter((_, questionIndex) => questionIndex !== index),
+      current.filter((_, questionIndex) => questionIndex !== index),
+    );
+    setActiveIndex((current) =>
+      Math.min(
+        index < current ? current - 1 : current,
+        questions.length - 2,
+      ),
     );
   };
 
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    const firstIncomplete = questions.findIndex(
+      (item) => !isQuestionComplete(item),
+    );
+    if (firstIncomplete !== -1) {
+      event.preventDefault();
+      setActiveIndex(firstIncomplete);
+      setQuestionError(
+        `Question ${firstIncomplete + 1} needs a prompt and text for every option.`,
+      );
+      return;
+    }
+    setQuestionError(null);
+  };
+
   return (
-    <form action={action} className="flex flex-col gap-6">
+    <form
+      action={action}
+      onSubmit={handleSubmit}
+      className="flex flex-col gap-6"
+    >
       <input
         type="hidden"
         name="questions"
@@ -349,12 +386,13 @@ export function ExamForm({
         <CardHeader>
           <CardTitle>Questions</CardTitle>
           <CardDescription>
-            Multiple choice. Mark one option as the correct answer.
+            Multiple choice. Mark one option as the correct answer. Edit one
+            question at a time.
           </CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="flex flex-col gap-6">
           {questionsLocked ? (
-            <div className="bg-info/10 text-info mb-5 flex items-start gap-2 rounded-lg px-4 py-3 text-sm">
+            <div className="bg-info/10 text-info flex items-start gap-2 rounded-lg px-4 py-3 text-sm">
               <Info className="mt-0.5 size-4 shrink-0" />
               <span>
                 Students have already started this exam, so the questions are
@@ -362,123 +400,127 @@ export function ExamForm({
               </span>
             </div>
           ) : null}
+
           <fieldset
             disabled={questionsLocked}
             className="flex flex-col gap-5 disabled:opacity-60"
           >
-            {questions.map((question, questionIndex) => (
-              <div
-                key={questionIndex}
-                className="border-border flex flex-col gap-3 rounded-lg border p-4"
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <span className="text-muted-foreground text-xs font-semibold uppercase">
-                    Question {questionIndex + 1}
-                  </span>
-                  {questions.length > 1 ? (
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-sm font-medium tabular-nums">
+                Question {activeIndex + 1} of {questions.length}
+              </span>
+              {questions.length > 1 ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => removeQuestion(activeIndex)}
+                  aria-label={`Remove question ${activeIndex + 1}`}
+                >
+                  <Trash2 className="size-4" />
+                  Remove question
+                </Button>
+              ) : null}
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-[1fr_120px]">
+              <Input
+                value={question.prompt}
+                onChange={(event) =>
+                  updateQuestion(activeIndex, {
+                    prompt: event.target.value,
+                  })
+                }
+                placeholder="Question prompt"
+                aria-label="Question prompt"
+              />
+              <Input
+                type="number"
+                min={1}
+                max={100}
+                value={question.points}
+                onChange={(event) =>
+                  updateQuestion(activeIndex, {
+                    points: Number(event.target.value) || 1,
+                  })
+                }
+                placeholder="Points"
+                aria-label="Points"
+              />
+            </div>
+
+            <div className="flex flex-col gap-2">
+              {question.options.map((option, optionIndex) => (
+                <div key={optionIndex} className="flex items-center gap-2">
+                  <input
+                    type="radio"
+                    checked={option.isCorrect}
+                    onChange={() => markCorrect(activeIndex, optionIndex)}
+                    aria-label={`Mark option ${optionIndex + 1} correct`}
+                    className="accent-brand size-4"
+                  />
+                  <Input
+                    value={option.label}
+                    onChange={(event) =>
+                      updateOption(activeIndex, optionIndex, {
+                        label: event.target.value,
+                      })
+                    }
+                    placeholder={`Option ${optionIndex + 1}`}
+                  />
+                  {question.options.length > 2 ? (
                     <Button
                       type="button"
                       size="icon"
                       variant="ghost"
-                      onClick={() => removeQuestion(questionIndex)}
-                      aria-label="Remove question"
+                      onClick={() => removeOption(activeIndex, optionIndex)}
+                      aria-label="Remove option"
                     >
                       <Trash2 className="size-4" />
                     </Button>
                   ) : null}
                 </div>
+              ))}
 
-                <div className="grid gap-3 sm:grid-cols-[1fr_100px]">
-                  <Input
-                    value={question.prompt}
-                    onChange={(event) =>
-                      updateQuestion(questionIndex, {
-                        prompt: event.target.value,
-                      })
-                    }
-                    placeholder="Question prompt"
-                  />
-                  <Input
-                    type="number"
-                    min={1}
-                    max={100}
-                    value={question.points}
-                    onChange={(event) =>
-                      updateQuestion(questionIndex, {
-                        points: Number(event.target.value) || 1,
-                      })
-                    }
-                    placeholder="Points"
-                    aria-label="Points"
-                  />
-                </div>
+              {question.options.length < 6 ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="w-fit"
+                  onClick={() => addOption(activeIndex)}
+                >
+                  <Plus className="size-4" />
+                  Add option
+                </Button>
+              ) : null}
+            </div>
+          </fieldset>
 
-                <div className="flex flex-col gap-2">
-                  {question.options.map((option, optionIndex) => (
-                    <div
-                      key={optionIndex}
-                      className="flex items-center gap-2"
-                    >
-                      <input
-                        type="radio"
-                        checked={option.isCorrect}
-                        onChange={() =>
-                          markCorrect(questionIndex, optionIndex)
-                        }
-                        aria-label={`Mark option ${optionIndex + 1} correct`}
-                        className="accent-brand size-4"
-                      />
-                      <Input
-                        value={option.label}
-                        onChange={(event) =>
-                          updateOption(questionIndex, optionIndex, {
-                            label: event.target.value,
-                          })
-                        }
-                        placeholder={`Option ${optionIndex + 1}`}
-                      />
-                      {question.options.length > 2 ? (
-                        <Button
-                          type="button"
-                          size="icon"
-                          variant="ghost"
-                          onClick={() =>
-                            removeOption(questionIndex, optionIndex)
-                          }
-                          aria-label="Remove option"
-                        >
-                          <Trash2 className="size-4" />
-                        </Button>
-                      ) : null}
-                    </div>
-                  ))}
+          <div className="border-border flex flex-col gap-4 border-t pt-5">
+            {questionError ? (
+              <FieldDescription className="text-danger">
+                {questionError}
+              </FieldDescription>
+            ) : null}
 
-                  {question.options.length < 6 ? (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      className="w-fit"
-                      onClick={() => addOption(questionIndex)}
-                    >
-                      <Plus className="size-4" />
-                      Add option
-                    </Button>
-                  ) : null}
-                </div>
-              </div>
-            ))}
+            <QuestionPager
+              total={questions.length}
+              current={activeIndex}
+              onChange={setActiveIndex}
+            />
 
             <Button
               type="button"
               variant="outline"
               onClick={addQuestion}
+              disabled={questionsLocked}
               className="w-fit"
             >
               <Plus className="size-4" />
               Add question
             </Button>
-          </fieldset>
+          </div>
         </CardContent>
       </Card>
 

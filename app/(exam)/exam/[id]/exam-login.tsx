@@ -36,13 +36,10 @@ export function ExamLogin({
 
   return (
     <Card>
-      <CardHeader>
-        <p className="text-muted-foreground text-xs font-medium uppercase tracking-wider">
-          {examSubject}
-        </p>
+      <CardHeader className="gap-2">
         <CardTitle className="text-2xl">{examTitle}</CardTitle>
         <CardDescription>
-          Enter your details to continue to the exam rules.
+          {examSubject}. Enter your details to continue to the exam rules.
         </CardDescription>
       </CardHeader>
       <CardContent>

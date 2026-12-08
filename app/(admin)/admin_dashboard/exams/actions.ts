@@ -445,6 +445,7 @@ export async function sendExamInvitesAction(input: {
 
   let sent = 0;
   const sentPairs: Pending[] = [];
+  const failures: string[] = [];
 
   for (let start = 0; start < pending.length; start += RESEND_BATCH_SIZE) {
     const chunk = pending.slice(start, start + RESEND_BATCH_SIZE);
@@ -453,10 +454,23 @@ export async function sendExamInvitesAction(input: {
       if (!error) {
         sent += chunk.length;
         sentPairs.push(...chunk);
+      } else {
+        failures.push(error.message || "Resend rejected the batch.");
       }
-    } catch {
+    } catch (error) {
+      failures.push(
+        error instanceof Error
+          ? error.message
+          : "Resend could not be reached. Check your connection and try again.",
+      );
       // Counted as failed below; keep sending the remaining batches.
     }
+  }
+
+  if (failures.length > 0) {
+    console.error(
+      `sendExamInvitesAction: ${pending.length - sent} of ${pending.length} emails failed. ${failures[0]}`,
+    );
   }
 
   if (sentPairs.length > 0) {
@@ -483,7 +497,12 @@ export async function sendExamInvitesAction(input: {
   revalidatePath("/admin_dashboard/exams");
 
   if (sent === 0) {
-    return { ok: false, error: "No emails could be sent. Check your Resend setup and try again." };
+    return {
+      ok: false,
+      error: failures[0]
+        ? `Resend rejected the send: ${failures[0]}`
+        : "No emails could be sent. Check your Resend setup and try again.",
+    };
   }
 
   return {

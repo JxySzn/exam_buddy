@@ -238,7 +238,6 @@ export function ExamsTable({
                 />
               </TableHead>
               <TableHead>Exam</TableHead>
-              <TableHead>Subject</TableHead>
               <TableHead>Created</TableHead>
               <TableHead>Proctoring</TableHead>
               <TableHead className="text-right">Attempts</TableHead>
@@ -263,9 +262,13 @@ export function ExamsTable({
                     }
                   />
                 </TableCell>
-                <TableCell className="font-medium">{exam.title}</TableCell>
-                <TableCell className="text-muted-foreground">
-                  {exam.subject}
+                <TableCell>
+                  <div className="flex min-w-0 flex-col gap-0.5">
+                    <span className="truncate font-medium">{exam.title}</span>
+                    <span className="text-muted-foreground truncate text-xs">
+                      {exam.subject}
+                    </span>
+                  </div>
                 </TableCell>
                 <TableCell className="text-muted-foreground">
                   {exam.createdLabel}

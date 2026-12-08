@@ -1,6 +1,6 @@
 import { Suspense, type ReactNode } from "react";
 import { and, asc, eq, inArray } from "drizzle-orm";
-import { Clock, ListChecks, ShieldAlert } from "lucide-react";
+import { BookOpen, Clock, ListChecks, ShieldAlert } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
@@ -158,15 +158,16 @@ async function ExamContent({
     return (
       <CenteredCard>
         <Card>
-          <CardHeader>
-            <p className="text-muted-foreground text-xs font-medium uppercase tracking-wider">
-              {exam.subject}
-            </p>
+          <CardHeader className="gap-2">
             <CardTitle className="text-2xl">{exam.title}</CardTitle>
-            <CardDescription>{exam.description}</CardDescription>
+            <CardDescription>{exam.description ?? exam.subject}</CardDescription>
           </CardHeader>
-          <CardContent className="flex flex-col gap-4">
-            <ul className="text-muted-foreground flex flex-col gap-2 text-sm">
+          <CardContent className="flex flex-col gap-5">
+            <ul className="text-muted-foreground flex flex-col gap-2.5 text-sm">
+              <li className="flex items-center gap-2">
+                <BookOpen className="size-4" />
+                {exam.subject}
+              </li>
               <li className="flex items-center gap-2">
                 <Clock className="size-4" />
                 {exam.durationMinutes} minutes
@@ -198,7 +199,7 @@ async function ExamContent({
 
             <form action={startExamAction.bind(null, exam.id)}>
               <Button type="submit" className="w-full">
-                Proceed
+                Start exam
               </Button>
             </form>
           </CardContent>

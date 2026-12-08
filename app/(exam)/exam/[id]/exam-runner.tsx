@@ -13,6 +13,8 @@ import {
 } from "lucide-react";
 
 import { saveAnswerAction } from "@/app/(exam)/exam/[id]/actions";
+import { QuestionNavigatorSheet } from "@/components/exams/question-navigator-sheet";
+import { QuestionPager } from "@/components/exams/question-pager";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -70,11 +72,15 @@ export function ExamRunner({
     useState<Record<string, string | null>>(initialAnswers);
   const [submitting, setSubmitting] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [navigatorOpen, setNavigatorOpen] = useState(false);
 
-  const answeredCount = useMemo(
-    () => questions.filter((question) => answers[question.id]).length,
+  const answered = useMemo(
+    () => questions.map((question) => Boolean(answers[question.id])),
     [answers, questions],
   );
+  const answeredCount = answered.filter(Boolean).length;
+  const currentQuestion = questions[currentIndex];
 
   const [secondsLeft, setSecondsLeft] = useState(() =>
     Math.max(
@@ -200,23 +206,23 @@ export function ExamRunner({
 
   const cameraBlocked = exam.requireCamera && !proctoring.cameraReady;
   const graceActive = proctoring.graceRemaining !== null;
+  const progressPercent =
+    questions.length === 0 ? 0 : (answeredCount / questions.length) * 100;
 
   return (
     <div className="flex min-h-svh flex-col bg-background">
-      <header className="sticky top-0 z-20 border-border bg-background/95 backdrop-blur">
-        <div className="mx-auto flex w-full max-w-4xl flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+      <header className="border-border bg-background/95 sticky top-0 z-20 border-b backdrop-blur">
+        <div className="mx-auto flex w-full max-w-3xl items-center justify-between gap-4 px-4 py-3">
           <div className="min-w-0">
-            <p className="text-muted-foreground text-xs font-medium uppercase tracking-wider">
+            <h1 className="truncate text-base font-medium">{exam.title}</h1>
+            <p className="text-muted-foreground truncate text-xs">
               {exam.subject}
             </p>
-            <h1 className="truncate text-lg font-semibold tracking-tight">
-              {exam.title}
-            </h1>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             <span
-              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${
+              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium tabular-nums ${
                 secondsLeft <= 60
                   ? "bg-danger/10 text-danger"
                   : "bg-muted text-muted-foreground"
@@ -228,7 +234,7 @@ export function ExamRunner({
 
             {exam.requireCamera ? (
               <span
-                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${
+                className={`hidden items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium sm:inline-flex ${
                   proctoring.facePresent
                     ? "bg-success/10 text-success"
                     : "bg-warning/10 text-warning"
@@ -243,40 +249,43 @@ export function ExamRunner({
               </span>
             ) : null}
 
-            <Button
-              type="button"
-              size="sm"
-              onClick={() => void submit("manual")}
-              disabled={submitting}
-            >
-              {submitting ? (
-                <Loader2 className="size-4 animate-spin" />
-              ) : (
-                <CheckCircle2 className="size-4" />
-              )}
-              Submit exam
-            </Button>
+            <QuestionNavigatorSheet
+              answered={answered}
+              currentIndex={currentIndex}
+              onSelect={(index) => {
+                setCurrentIndex(index);
+                setNavigatorOpen(false);
+              }}
+              open={navigatorOpen}
+              onOpenChange={setNavigatorOpen}
+              disabled={submitting || questions.length === 0}
+            />
           </div>
         </div>
 
-        <div className="mx-auto w-full max-w-4xl px-4 pb-2">
+        <div className="mx-auto w-full max-w-3xl px-4 pb-3">
           <div className="bg-muted h-1 w-full overflow-hidden rounded-full">
             <div
-              className="bg-brand h-full rounded-full transition-[width]"
-              style={{
-                width: `${questions.length === 0 ? 0 : (answeredCount / questions.length) * 100}%`,
-              }}
+              className="bg-success h-full rounded-full transition-[width]"
+              style={{ width: `${progressPercent}%` }}
             />
           </div>
-          <p className="text-muted-foreground mt-1 text-xs">
-            {answeredCount} of {questions.length} answered
-          </p>
+          <div className="text-muted-foreground mt-1.5 flex items-center justify-between text-xs tabular-nums">
+            <span>
+              {answeredCount} of {questions.length} answered
+            </span>
+            {questions.length > 0 ? (
+              <span>
+                Question {currentIndex + 1} of {questions.length}
+              </span>
+            ) : null}
+          </div>
         </div>
       </header>
 
       {graceActive ? (
-        <div className="border-b border-danger/30 bg-danger/10 px-4 py-2">
-          <div className="mx-auto flex max-w-4xl items-center gap-2 text-sm font-medium text-danger">
+        <div className="border-danger/30 bg-danger/10 border-b px-4 py-2">
+          <div className="text-danger mx-auto flex max-w-3xl items-center gap-2 text-sm font-medium">
             <ShieldAlert className="size-4 shrink-0" />
             <span>
               Auto-submitting in {proctoring.graceRemaining}s —{" "}
@@ -290,13 +299,68 @@ export function ExamRunner({
       ) : null}
 
       {notice ? (
-        <div className="border-b border-warning/30 bg-warning/10 px-4 py-2">
-          <p className="mx-auto max-w-4xl text-sm text-warning">{notice}</p>
+        <div className="border-warning/30 bg-warning/10 border-b px-4 py-2">
+          <p className="text-warning mx-auto max-w-3xl text-sm">{notice}</p>
         </div>
       ) : null}
 
-      <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-6">
-        {questions.length === 0 ? (
+      <main
+        className={`mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-8 ${
+          exam.requireCamera ? "pb-44" : ""
+        }`}
+      >
+        {currentQuestion ? (
+          <>
+            <Card>
+              <CardHeader className="gap-3">
+                <CardDescription className="tabular-nums">
+                  {currentQuestion.points}{" "}
+                  {currentQuestion.points === 1 ? "point" : "points"}
+                </CardDescription>
+                <CardTitle className="text-xl leading-relaxed font-medium">
+                  {currentQuestion.prompt}
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <RadioGroup
+                  value={answers[currentQuestion.id] ?? undefined}
+                  onValueChange={(value) =>
+                    handleAnswer(currentQuestion.id, value)
+                  }
+                  disabled={submitting}
+                  aria-label={`Question ${currentIndex + 1}`}
+                  className="gap-3"
+                >
+                  {currentQuestion.options.map((option) => {
+                    const optionId = `q-${currentQuestion.id}-${option.id}`;
+                    const selected =
+                      answers[currentQuestion.id] === option.id;
+                    return (
+                      <label
+                        key={option.id}
+                        htmlFor={optionId}
+                        className={`flex cursor-pointer items-center gap-3 rounded-lg border px-4 py-3 text-base transition-colors ${
+                          selected
+                            ? "border-brand bg-brand/5"
+                            : "border-border hover:bg-muted/50"
+                        }`}
+                      >
+                        <RadioGroupItem id={optionId} value={option.id} />
+                        <span>{option.label}</span>
+                      </label>
+                    );
+                  })}
+                </RadioGroup>
+              </CardContent>
+            </Card>
+
+            <QuestionPager
+              total={questions.length}
+              current={currentIndex}
+              onChange={setCurrentIndex}
+            />
+          </>
+        ) : (
           <Card>
             <CardHeader>
               <CardTitle>This exam has no questions yet</CardTitle>
@@ -305,56 +369,11 @@ export function ExamRunner({
               </CardDescription>
             </CardHeader>
           </Card>
-        ) : (
-          <ol className="flex flex-col gap-4">
-            {questions.map((question, index) => (
-              <li key={question.id}>
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="text-base leading-relaxed">
-                      <span className="text-muted-foreground mr-2">
-                        {index + 1}.
-                      </span>
-                      {question.prompt}
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <RadioGroup
-                      value={answers[question.id] ?? undefined}
-                      onValueChange={(value) =>
-                        handleAnswer(question.id, value)
-                      }
-                      disabled={submitting}
-                      aria-label={`Question ${index + 1}`}
-                    >
-                      {question.options.map((option) => {
-                        const optionId = `q-${question.id}-${option.id}`;
-                        return (
-                          <label
-                            key={option.id}
-                            htmlFor={optionId}
-                            className={`flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2.5 text-sm transition-colors ${
-                              answers[question.id] === option.id
-                                ? "border-brand bg-brand/5"
-                                : "border-border hover:bg-muted/50"
-                            }`}
-                          >
-                            <RadioGroupItem id={optionId} value={option.id} />
-                            <span>{option.label}</span>
-                          </label>
-                        );
-                      })}
-                    </RadioGroup>
-                  </CardContent>
-                </Card>
-              </li>
-            ))}
-          </ol>
         )}
 
-        <div className="mt-6 flex items-center justify-between gap-3">
-          <p className="text-muted-foreground text-xs">
-            <ShieldCheck className="mr-1 inline size-3.5" />
+        <div className="border-border flex flex-col gap-3 border-t pt-5 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-muted-foreground flex items-start gap-1.5 text-xs">
+            <ShieldCheck className="mt-px size-3.5 shrink-0" />
             {exam.autoSubmitOnLeave
               ? `Leaving this screen for more than ${exam.graceSeconds}s submits the exam automatically.`
               : "Auto-submit on leaving is disabled for this exam."}
@@ -363,6 +382,7 @@ export function ExamRunner({
             type="button"
             onClick={() => void submit("manual")}
             disabled={submitting}
+            className="sm:shrink-0"
           >
             {submitting ? (
               <Loader2 className="size-4 animate-spin" />
@@ -375,7 +395,7 @@ export function ExamRunner({
       </main>
 
       {exam.requireCamera ? (
-        <div className="bg-card fixed right-4 bottom-4 z-30 w-44 overflow-hidden rounded-xl border border-border shadow-lg">
+        <div className="bg-card border-border fixed right-4 bottom-4 z-30 w-44 overflow-hidden rounded-xl border shadow-lg">
           <video
             ref={videoRef}
             autoPlay
@@ -386,17 +406,17 @@ export function ExamRunner({
           <div className="flex items-center gap-1.5 px-2 py-1.5 text-[11px] font-medium">
             {proctoring.cameraError ? (
               <>
-                <CameraOff className="size-3.5 text-danger" />
+                <CameraOff className="text-danger size-3.5" />
                 <span className="text-danger">Camera blocked</span>
               </>
             ) : proctoring.facePresent ? (
               <>
-                <span className="size-2 rounded-full bg-success" />
+                <span className="bg-success size-2 rounded-full" />
                 <span className="text-success">Face detected</span>
               </>
             ) : (
               <>
-                <span className="size-2 rounded-full bg-warning" />
+                <span className="bg-warning size-2 rounded-full" />
                 <span className="text-warning">No face in view</span>
               </>
             )}
@@ -405,7 +425,7 @@ export function ExamRunner({
       ) : null}
 
       {cameraBlocked ? (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-background/95 p-6 backdrop-blur">
+        <div className="bg-background/95 fixed inset-0 z-40 flex items-center justify-center p-6 backdrop-blur">
           <Card className="w-full max-w-md">
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
