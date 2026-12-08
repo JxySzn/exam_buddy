@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { Clock, ListChecks, ShieldAlert } from "lucide-react";
 import Link from "next/link";
@@ -24,6 +24,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { Spinner } from "@/components/ui/spinner";
 
 import { startExamAction } from "./actions";
 import { ExamLogin } from "./exam-login";
@@ -49,7 +50,35 @@ function CenteredCard({ children }: { children: ReactNode }) {
   );
 }
 
-export default async function ExamPage({
+function ExamLoading() {
+  return (
+    <CenteredCard>
+      <Card>
+        <CardContent className="flex items-center justify-center gap-3 py-10">
+          <Spinner className="size-5" />
+          <span className="text-muted-foreground text-sm">Loading exam…</span>
+        </CardContent>
+      </Card>
+    </CenteredCard>
+  );
+}
+
+// The exam body reads params, session cookies and live attempt data, so it all
+// has to run at request time. Keeping it behind Suspense gives the route a
+// static shell instead of blocking prerendering.
+export default function ExamPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  return (
+    <Suspense fallback={<ExamLoading />}>
+      <ExamContent params={params} />
+    </Suspense>
+  );
+}
+
+async function ExamContent({
   params,
 }: {
   params: Promise<{ id: string }>;
