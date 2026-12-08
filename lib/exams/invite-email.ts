@@ -22,7 +22,6 @@ export type ExamInviteEmailInput = {
   description: string | null;
   durationMinutes: number;
   questionCount: number;
-  totalPoints: number;
   requireCamera: boolean;
   autoSubmitOnLeave: boolean;
   graceSeconds: number;
@@ -72,7 +71,7 @@ export function renderExamInviteEmail(input: ExamInviteEmailInput) {
   const notice = proctoringNotice(input);
 
   const stat = (label: string, value: string) => `
-              <td style="width:33.33%;padding:14px 16px;vertical-align:top;">
+              <td style="width:50%;padding:14px 16px;vertical-align:top;">
                 <div style="font-family:${fontStack};font-size:11px;line-height:16px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:${colors.purple600};">${label}</div>
                 <div style="font-family:${fontStack};font-size:18px;line-height:24px;font-weight:600;color:${colors.ink};margin-top:4px;">${value}</div>
               </td>`;
@@ -122,7 +121,7 @@ export function renderExamInviteEmail(input: ExamInviteEmailInput) {
                           : ""
                       }
                       <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:${colors.surface};border:1px solid ${colors.border};border-radius:12px;">
-                        <tr>${stat("Duration", escapeHtml(`${input.durationMinutes} min`))}${stat("Questions", escapeHtml(plural(input.questionCount, "question")))}${stat("Points", escapeHtml(String(input.totalPoints)))}
+                        <tr>${stat("Duration", escapeHtml(`${input.durationMinutes} min`))}${stat("Questions", escapeHtml(plural(input.questionCount, "question")))}
                         </tr>
                       </table>
                     </td>
@@ -176,7 +175,6 @@ export function renderExamInviteEmail(input: ExamInviteEmailInput) {
     "",
     `Duration: ${input.durationMinutes} min`,
     `Questions: ${plural(input.questionCount, "question")}`,
-    `Points: ${input.totalPoints}`,
     "",
     "Before you begin:",
     ...notice.map((rule) => `- ${rule}`),

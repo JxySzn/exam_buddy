@@ -142,7 +142,7 @@ function AdminSidebarHeader() {
         <SidebarMenuItem>
           <SidebarMenuButton size="lg" asChild className="rounded-[6px]">
             <Link href="/admin_dashboard">
-              <span className="bg-primary text-primary-foreground flex size-8 shrink-0 items-center justify-center rounded-[6px]">
+              <span className="bg-sidebar-primary text-sidebar-primary-foreground flex size-8 shrink-0 items-center justify-center rounded-[6px]">
                 <GraduationCap className="size-4" />
               </span>
               <span className="grid flex-1 text-left leading-tight">

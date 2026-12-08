@@ -71,10 +71,6 @@ export function ExamRunner({
   const [submitting, setSubmitting] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const totalPoints = useMemo(
-    () => questions.reduce((sum, question) => sum + question.points, 0),
-    [questions],
-  );
   const answeredCount = useMemo(
     () => questions.filter((question) => answers[question.id]).length,
     [answers, questions],
@@ -273,7 +269,7 @@ export function ExamRunner({
             />
           </div>
           <p className="text-muted-foreground mt-1 text-xs">
-            {answeredCount} of {questions.length} answered · {totalPoints} points
+            {answeredCount} of {questions.length} answered
           </p>
         </div>
       </header>
@@ -321,10 +317,6 @@ export function ExamRunner({
                       </span>
                       {question.prompt}
                     </CardTitle>
-                    <CardDescription>
-                      {question.points}{" "}
-                      {question.points === 1 ? "point" : "points"}
-                    </CardDescription>
                   </CardHeader>
                   <CardContent>
                     <RadioGroup

@@ -421,7 +421,6 @@ export async function sendExamInvitesAction(input: {
       description: exam.description,
       durationMinutes: exam.durationMinutes,
       questionCount: totals.questionCount,
-      totalPoints: totals.totalPoints,
       requireCamera: exam.requireCamera,
       autoSubmitOnLeave: exam.autoSubmitOnLeave,
       graceSeconds: exam.graceSeconds,

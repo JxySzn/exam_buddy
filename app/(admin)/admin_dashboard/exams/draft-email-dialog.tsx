@@ -43,7 +43,7 @@ export function DraftEmailDialog({
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex h-[min(90vh,46rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl">
+      <DialogContent className="flex h-[min(90vh,46rem)] flex-col gap-0 overflow-hidden bg-[var(--tf-purple-900)] p-0 text-white ring-white/10 sm:max-w-2xl [&>[data-slot=dialog-close]]:text-white [&>[data-slot=dialog-close]]:hover:bg-white/10 [&>[data-slot=dialog-close]]:hover:text-white">
         {open && exams.length > 0 ? (
           <DraftEmailForm
             exams={exams}
@@ -98,7 +98,6 @@ function DraftEmailForm({
       description: first.description,
       durationMinutes: first.durationMinutes,
       questionCount: first.questionCount,
-      totalPoints: first.totalPoints,
       requireCamera: first.requireCamera,
       autoSubmitOnLeave: first.autoSubmitOnLeave,
       graceSeconds: first.graceSeconds,
@@ -157,12 +156,12 @@ function DraftEmailForm({
 
   return (
     <>
-      <DialogHeader className="border-b px-6 py-5">
-        <DialogTitle className="flex items-center gap-2">
-          <Mail className="text-brand size-4" />
+      <DialogHeader className="border-b border-white/20 px-6 py-5">
+        <DialogTitle className="flex items-center gap-2 text-white">
+          <Mail className="size-4" />
           Draft exam email
         </DialogTitle>
-        <DialogDescription>
+        <DialogDescription className="text-white/70">
           Choose who receives{" "}
           {exams.length === 1
             ? `“${exams[0].title}”`
@@ -174,7 +173,7 @@ function DraftEmailForm({
       <ScrollArea className="min-h-0 flex-1">
         <div className="flex flex-col gap-6 px-6 py-5">
           <section className="flex flex-col gap-2">
-            <Label className="text-muted-foreground text-xs font-semibold uppercase">
+            <Label className="text-white/70 text-xs font-semibold uppercase">
               Exams
             </Label>
             <div className="flex flex-wrap gap-2">
@@ -199,35 +198,35 @@ function DraftEmailForm({
 
           <section className="flex flex-col gap-3">
             <div className="flex items-center justify-between gap-2">
-              <Label className="text-muted-foreground text-xs font-semibold uppercase">
+              <Label className="text-white/70 text-xs font-semibold uppercase">
                 Registered students
               </Label>
-              <span className="text-muted-foreground text-xs">
+              <span className="text-white/70 text-xs">
                 {students.length} total
               </span>
             </div>
             <div className="relative">
-              <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2" />
+              <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-white/70" />
               <Input
                 value={studentQuery}
                 onChange={(event) => setStudentQuery(event.target.value)}
                 placeholder="Search students by name or email"
                 aria-label="Search students"
                 autoComplete="off"
-                className="pl-9"
+                className="pl-9! border-white/30 bg-white/10 text-white placeholder:text-white/60 focus-visible:border-white focus-visible:ring-white/30"
               />
             </div>
             {students.length === 0 ? (
-              <p className="text-muted-foreground rounded-lg border border-dashed px-4 py-6 text-center text-sm">
+              <p className="text-white/70 rounded-lg border border-dashed px-4 py-6 text-center text-sm">
                 No student accounts yet. Add addresses below instead.
               </p>
             ) : visibleStudents.length === 0 ? (
-              <p className="text-muted-foreground rounded-lg border border-dashed px-4 py-6 text-center text-sm">
+              <p className="text-white/70 rounded-lg border border-dashed px-4 py-6 text-center text-sm">
                 No students match “{studentQuery.trim()}”.
               </p>
             ) : (
-              <ScrollArea className="border-border h-48 rounded-lg border">
-                <ul className="flex flex-col divide-y">
+              <ScrollArea className="h-48 rounded-lg border border-white/20">
+                <ul className="flex flex-col divide-y divide-white/20">
                   {visibleStudents.map((student) => {
                     const email = student.email.toLowerCase();
                     const checkboxId = `student-${student.id}`;
@@ -235,7 +234,7 @@ function DraftEmailForm({
                       <li key={student.id}>
                         <Label
                           htmlFor={checkboxId}
-                          className="hover:bg-muted/50 flex cursor-pointer items-center gap-3 px-3 py-2.5 font-normal"
+                          className="hover:bg-white/10 flex cursor-pointer items-center gap-3 px-3 py-2.5 font-normal"
                         >
                           <Checkbox
                             id={checkboxId}
@@ -248,7 +247,7 @@ function DraftEmailForm({
                             <span className="truncate text-sm font-medium">
                               {student.name}
                             </span>
-                            <span className="text-muted-foreground truncate text-xs">
+                            <span className="text-white/70 truncate text-xs">
                               {student.email}
                             </span>
                           </span>
@@ -264,7 +263,7 @@ function DraftEmailForm({
           <section className="flex flex-col gap-3">
             <Label
               htmlFor="manual-email"
-              className="text-muted-foreground text-xs font-semibold uppercase"
+              className="text-white/70 text-xs font-semibold uppercase"
             >
               Other email addresses
             </Label>
@@ -285,12 +284,14 @@ function DraftEmailForm({
                 }}
                 placeholder="name@example.com"
                 aria-invalid={!!manualError}
+                className="border-white/30 bg-white/10 text-white placeholder:text-white/60 focus-visible:border-white focus-visible:ring-white/30"
               />
               <Button
                 type="button"
                 variant="outline"
                 onClick={addManualEmail}
                 disabled={!manualEmail.trim()}
+                className="border-white/30 bg-transparent text-white hover:bg-white/10 hover:text-white"
               >
                 <Plus className="size-4" />
                 Add
@@ -301,11 +302,11 @@ function DraftEmailForm({
             ) : null}
 
             <div className="flex flex-col gap-2">
-              <span className="text-muted-foreground text-xs">
+              <span className="text-white/70 text-xs">
                 Recipients ({recipients.length})
               </span>
               {recipients.length === 0 ? (
-                <p className="text-muted-foreground text-sm">
+                <p className="text-white/70 text-sm">
                   No recipients yet. Pick students above or add an address.
                 </p>
               ) : (
@@ -314,7 +315,7 @@ function DraftEmailForm({
                     <Badge
                       key={email}
                       variant="outline"
-                      className="gap-1 py-1 pr-1 pl-2.5"
+                      className="gap-1 border-white/30 py-1 pr-1 pl-2.5 text-white"
                     >
                       {email}
                       <Button
@@ -323,7 +324,7 @@ function DraftEmailForm({
                         size="icon-xs"
                         onClick={() => toggleRecipient(email, false)}
                         aria-label={`Remove ${email}`}
-                        className="rounded-full"
+                        className="rounded-full text-white hover:bg-white/10 hover:text-white"
                       >
                         <X />
                       </Button>
@@ -337,7 +338,7 @@ function DraftEmailForm({
           <section className="flex flex-col gap-2">
             <Label
               htmlFor="exam-message"
-              className="text-muted-foreground text-xs font-semibold uppercase"
+              className="text-white/70 text-xs font-semibold uppercase"
             >
               Personal note (optional)
             </Label>
@@ -348,16 +349,17 @@ function DraftEmailForm({
               placeholder="Good luck. Reach out if the camera gives you trouble."
               rows={3}
               maxLength={1000}
+              className="border-white/30 bg-white/10 text-white placeholder:text-white/60 focus-visible:border-white focus-visible:ring-white/30"
             />
           </section>
 
           <section className="flex flex-col gap-2">
             <div className="flex items-center justify-between gap-2">
-              <Label className="text-muted-foreground text-xs font-semibold uppercase">
+              <Label className="text-white/70 text-xs font-semibold uppercase">
                 Preview
               </Label>
               {exams.length > 1 ? (
-                <span className="text-muted-foreground text-xs">
+                <span className="text-white/70 text-xs">
                   Showing “{exams[0].title}”
                 </span>
               ) : null}
@@ -372,8 +374,8 @@ function DraftEmailForm({
         </div>
       </ScrollArea>
 
-      <DialogFooter className="mx-0 mb-0 flex-col gap-2 rounded-b-xl border-t px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="text-muted-foreground text-xs">
+      <DialogFooter className="mx-0 mb-0 flex-col gap-2 rounded-b-xl border-t border-white/20 bg-black/15 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="text-white/70 text-xs">
           {overLimit ? (
             <span className="text-danger">
               {totalMessages} emails is over the limit of {MAX_MESSAGES_PER_SEND}. Remove recipients or exams.
@@ -385,12 +387,18 @@ function DraftEmailForm({
           )}
         </div>
         <div className="flex gap-2">
-          <Button variant="outline" onClick={onClose} disabled={isSending}>
+          <Button
+            variant="outline"
+            onClick={onClose}
+            disabled={isSending}
+            className="border-white/30 bg-transparent text-white hover:bg-white/10 hover:text-white"
+          >
             Cancel
           </Button>
           <Button
             onClick={handleSend}
             disabled={isSending || recipients.length === 0 || overLimit}
+            className="bg-white text-[var(--tf-purple-900)] hover:bg-white/90"
           >
             <Send className="size-4" />
             {isSending ? "Sending…" : "Send email"}

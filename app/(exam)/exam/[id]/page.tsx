@@ -235,11 +235,6 @@ async function ExamContent({
       : [];
 
   if (attempt.status === "submitted") {
-    const totalPoints = questionRows.reduce(
-      (sum, question) => sum + question.points,
-      0,
-    );
-
     return (
       <CenteredCard>
         <Card>
@@ -255,9 +250,6 @@ async function ExamContent({
             <div className="flex items-baseline gap-1">
               <span className="text-4xl font-semibold tracking-tight">
                 {attempt.score ?? 0}
-              </span>
-              <span className="text-muted-foreground text-sm">
-                / {totalPoints} points
               </span>
             </div>
             <p className="text-muted-foreground text-sm">
