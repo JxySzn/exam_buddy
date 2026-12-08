@@ -239,30 +239,11 @@ export function ExamsTable({
     [exams, selectedIds],
   );
 
-  const visibleIds = filtered.map((exam) => exam.id);
-  const selectedVisibleCount = visibleIds.filter((id) =>
-    selectedIds.has(id),
-  ).length;
-  const allVisibleSelected =
-    visibleIds.length > 0 && selectedVisibleCount === visibleIds.length;
-  const someVisibleSelected = selectedVisibleCount > 0 && !allVisibleSelected;
-
   function toggleOne(id: string, checked: boolean) {
     setSelected((previous) => {
       const next = new Set(previous);
       if (checked) next.add(id);
       else next.delete(id);
-      return next;
-    });
-  }
-
-  function toggleAll(checked: boolean) {
-    setSelected((previous) => {
-      const next = new Set(previous);
-      for (const id of visibleIds) {
-        if (checked) next.add(id);
-        else next.delete(id);
-      }
       return next;
     });
   }
@@ -451,19 +432,7 @@ export function ExamsTable({
           <Table>
             <TableHeader className="bg-muted [&_tr]:border-b">
               <TableRow className="hover:bg-transparent">
-                <TableHead className="w-12 px-4">
-                  <Checkbox
-                    aria-label="Select all visible exams"
-                    checked={
-                      allVisibleSelected
-                        ? true
-                        : someVisibleSelected
-                          ? "indeterminate"
-                          : false
-                    }
-                    onCheckedChange={(checked) => toggleAll(checked === true)}
-                  />
-                </TableHead>
+                <TableHead className="w-12 px-4" />
                 <SortableHead
                   label="Exam"
                   sortKey="title"
