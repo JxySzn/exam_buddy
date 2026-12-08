@@ -358,11 +358,12 @@ export function ExamsTable({
       {/* Toolbar: search and filter on the left, bulk actions when needed. */}
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-1 flex-col gap-2 sm:flex-row sm:items-center">
-          <InputGroup className="w-full sm:max-w-xs">
+          <InputGroup className="h-10 w-full sm:max-w-xs">
             <InputGroupAddon>
               <Search />
             </InputGroupAddon>
             <InputGroupInput
+              className="h-full"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Search by exam or subject..."
@@ -389,7 +390,7 @@ export function ExamsTable({
           >
             <SelectTrigger
               size="default"
-              className="w-full sm:w-[160px]"
+              className="h-10! w-full text-sm! sm:w-[160px]"
               aria-label="Filter by status"
             >
               <SelectValue placeholder="All statuses" />
@@ -411,6 +412,7 @@ export function ExamsTable({
             <Button
               variant="outline"
               size="sm"
+              className="h-10 px-3.5 text-sm"
               onClick={() => setEmailOpen(true)}
               disabled={isPending}
             >
@@ -420,6 +422,7 @@ export function ExamsTable({
             <Button
               variant="destructive"
               size="sm"
+              className="h-10 px-3.5 text-sm"
               onClick={() => setBulkDeleteOpen(true)}
               disabled={isPending}
             >
