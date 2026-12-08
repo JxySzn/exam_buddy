@@ -29,6 +29,8 @@ export type ExamFormInitialValues = {
   description: string | null;
   durationMinutes: number;
   graceSeconds: number;
+  requireGazeCheck: boolean;
+  lookAwayGraceSeconds: number;
   status: "draft" | "live" | "completed";
   requireCamera: boolean;
   autoSubmitOnLeave: boolean;
@@ -99,6 +101,15 @@ export function ExamForm({
   );
   const [autoSubmitOnLeave, setAutoSubmitOnLeave] = useState(
     initialValues?.autoSubmitOnLeave ?? true,
+  );
+  const [requireGazeCheck, setRequireGazeCheck] = useState(
+    initialValues?.requireGazeCheck ?? true,
+  );
+  const [graceSeconds, setGraceSeconds] = useState(
+    initialValues?.graceSeconds ?? 10,
+  );
+  const [lookAwayGraceSeconds, setLookAwayGraceSeconds] = useState(
+    initialValues?.lookAwayGraceSeconds ?? 10,
   );
 
   const question = questions[activeIndex] ?? questions[0];
@@ -233,6 +244,17 @@ export function ExamForm({
         name="autoSubmitOnLeave"
         value={autoSubmitOnLeave ? "on" : ""}
       />
+      <input
+        type="hidden"
+        name="requireGazeCheck"
+        value={requireGazeCheck ? "on" : ""}
+      />
+      <input type="hidden" name="graceSeconds" value={graceSeconds} />
+      <input
+        type="hidden"
+        name="lookAwayGraceSeconds"
+        value={lookAwayGraceSeconds}
+      />
 
       {state?.error ? (
         <div className="border-danger/30 bg-danger/10 text-danger rounded-lg border px-4 py-3 text-sm">
@@ -340,6 +362,23 @@ export function ExamForm({
 
           <div className="flex items-start justify-between gap-4">
             <div className="flex flex-col gap-1">
+              <span className="text-sm font-medium">Watch eye gaze</span>
+              <span className="text-muted-foreground text-xs">
+                Sounds an alarm when the student looks away from the screen.
+                Three warnings, then a spoken countdown that submits the exam.
+                Requires the camera.
+              </span>
+            </div>
+            <Switch
+              checked={requireGazeCheck}
+              onCheckedChange={setRequireGazeCheck}
+              disabled={!requireCamera}
+              aria-label="Watch eye gaze"
+            />
+          </div>
+
+          <div className="flex items-start justify-between gap-4">
+            <div className="flex flex-col gap-1">
               <span className="text-sm font-medium">
                 Auto-submit on leaving
               </span>
@@ -365,11 +404,13 @@ export function ExamForm({
             </FieldLabel>
             <Input
               id="graceSeconds"
-              name="graceSeconds"
               type="number"
               min={5}
               max={300}
-              defaultValue={initialValues?.graceSeconds ?? 10}
+              value={graceSeconds}
+              onChange={(event) =>
+                setGraceSeconds(Number(event.target.value) || 5)
+              }
               disabled={!autoSubmitOnLeave}
               aria-invalid={!!state?.fieldErrors?.graceSeconds}
             />
@@ -378,6 +419,32 @@ export function ExamForm({
               10 seconds.
             </FieldDescription>
             <FieldError messages={state?.fieldErrors?.graceSeconds} />
+          </Field>
+
+          <Field
+            data-invalid={!!state?.fieldErrors?.lookAwayGraceSeconds}
+            className="max-w-xs"
+          >
+            <FieldLabel htmlFor="lookAwayGraceSeconds">
+              Look-away countdown (seconds)
+            </FieldLabel>
+            <Input
+              id="lookAwayGraceSeconds"
+              type="number"
+              min={5}
+              max={60}
+              value={lookAwayGraceSeconds}
+              onChange={(event) =>
+                setLookAwayGraceSeconds(Number(event.target.value) || 10)
+              }
+              disabled={!requireCamera || !requireGazeCheck}
+              aria-invalid={!!state?.fieldErrors?.lookAwayGraceSeconds}
+            />
+            <FieldDescription>
+              After the third look-away warning, the voice counts down from this
+              value and submits when it reaches zero. Default 10 seconds.
+            </FieldDescription>
+            <FieldError messages={state?.fieldErrors?.lookAwayGraceSeconds} />
           </Field>
         </CardContent>
       </Card>

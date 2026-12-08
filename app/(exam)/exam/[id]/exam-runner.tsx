@@ -7,9 +7,11 @@ import {
   CameraOff,
   CheckCircle2,
   Clock,
+  Eye,
   Loader2,
   ShieldAlert,
   ShieldCheck,
+  Volume2,
 } from "lucide-react";
 
 import { saveAnswerAction } from "@/app/(exam)/exam/[id]/actions";
@@ -55,6 +57,7 @@ const VIOLATION_LABELS: Record<SubmitReason, string> = {
   tab_hidden: "you switched away from the exam tab",
   window_blur: "the exam window lost focus",
   face_lost: "your face left the camera view",
+  gaze_away: "you looked away from the screen",
   page_close: "you tried to close the exam",
   timeout: "the grace period expired",
 };
@@ -153,8 +156,11 @@ export function ExamRunner({
   const proctoring = useProctoring({
     enabled: true,
     requireCamera: exam.requireCamera,
+    requireGazeCheck: exam.requireGazeCheck,
     autoSubmitOnLeave: exam.autoSubmitOnLeave,
     graceSeconds: exam.graceSeconds,
+    lookAwayGraceSeconds: exam.lookAwayGraceSeconds,
+    initialGazeStrikes: attempt.gazeStrikes,
     videoRef,
     onAutoSubmit: (reason) => {
       void submit(reason);
@@ -205,7 +211,9 @@ export function ExamRunner({
   );
 
   const cameraBlocked = exam.requireCamera && !proctoring.cameraReady;
+  const warningActive = proctoring.phase === "warning";
   const graceActive = proctoring.graceRemaining !== null;
+  const gazeOn = exam.requireCamera && exam.requireGazeCheck;
   const progressPercent =
     questions.length === 0 ? 0 : (answeredCount / questions.length) * 100;
 
@@ -283,17 +291,56 @@ export function ExamRunner({
         </div>
       </header>
 
+      {warningActive ? (
+        <div
+          className="border-danger/30 bg-danger/10 border-b px-4 py-2"
+          aria-live="assertive"
+        >
+          <div className="text-danger mx-auto flex max-w-3xl items-center gap-2 text-sm font-medium">
+            <Eye className="size-4 shrink-0" />
+            <span>
+              Look at the screen — warning {proctoring.warningNumber} of 3.
+              {proctoring.warningNumber === 3
+                ? " The next look-away starts a countdown that submits your exam."
+                : " Look back at the exam to clear it."}
+            </span>
+          </div>
+        </div>
+      ) : null}
+
       {graceActive ? (
-        <div className="border-danger/30 bg-danger/10 border-b px-4 py-2">
+        <div
+          className="border-danger/30 bg-danger/10 border-b px-4 py-2"
+          aria-live="assertive"
+        >
           <div className="text-danger mx-auto flex max-w-3xl items-center gap-2 text-sm font-medium">
             <ShieldAlert className="size-4 shrink-0" />
             <span>
-              Auto-submitting in {proctoring.graceRemaining}s —{" "}
-              {proctoring.lastViolation
-                ? VIOLATION_LABELS[proctoring.lastViolation]
-                : "you left the exam"}
-              . Return to the exam now to cancel.
+              {proctoring.phase === "countdown"
+                ? `Do not look away — submitting in ${proctoring.graceRemaining}s.`
+                : `Auto-submitting in ${proctoring.graceRemaining}s — ${
+                    proctoring.lastViolation
+                      ? VIOLATION_LABELS[proctoring.lastViolation]
+                      : "you left the exam"
+                  }. Return to the exam now to cancel.`}
             </span>
+          </div>
+        </div>
+      ) : null}
+
+      {proctoring.soundBlocked ? (
+        <div className="border-warning/30 bg-warning/10 border-b px-4 py-2">
+          <div className="text-warning mx-auto flex max-w-3xl flex-wrap items-center gap-2 text-sm">
+            <Volume2 className="size-4 shrink-0" />
+            <span>The alarm is muted because the browser blocked sound.</span>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => void proctoring.testAlarm()}
+            >
+              Enable sound
+            </Button>
           </div>
         </div>
       ) : null}
@@ -374,23 +421,34 @@ export function ExamRunner({
         <div className="border-border flex flex-col gap-3 border-t pt-5 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-muted-foreground flex items-start gap-1.5 text-xs">
             <ShieldCheck className="mt-px size-3.5 shrink-0" />
-            {exam.autoSubmitOnLeave
-              ? `Leaving this screen for more than ${exam.graceSeconds}s submits the exam automatically.`
-              : "Auto-submit on leaving is disabled for this exam."}
+            {gazeOn
+              ? `Looking away sounds an alarm. Three warnings, then a ${exam.lookAwayGraceSeconds}-second countdown before the exam submits.`
+              : exam.autoSubmitOnLeave
+                ? `Leaving this screen for more than ${exam.graceSeconds}s submits the exam automatically.`
+                : "Auto-submit on leaving is disabled for this exam."}
           </p>
-          <Button
-            type="button"
-            onClick={() => void submit("manual")}
-            disabled={submitting}
-            className="sm:shrink-0"
-          >
-            {submitting ? (
-              <Loader2 className="size-4 animate-spin" />
-            ) : (
-              <CheckCircle2 className="size-4" />
-            )}
-            Submit exam
-          </Button>
+          <div className="flex shrink-0 items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => void proctoring.testAlarm()}
+            >
+              <Volume2 className="size-4" />
+              Test alarm
+            </Button>
+            <Button
+              type="button"
+              onClick={() => void submit("manual")}
+              disabled={submitting}
+            >
+              {submitting ? (
+                <Loader2 className="size-4 animate-spin" />
+              ) : (
+                <CheckCircle2 className="size-4" />
+              )}
+              Submit exam
+            </Button>
+          </div>
         </div>
       </main>
 
@@ -409,15 +467,27 @@ export function ExamRunner({
                 <CameraOff className="text-danger size-3.5" />
                 <span className="text-danger">Camera blocked</span>
               </>
-            ) : proctoring.facePresent ? (
-              <>
-                <span className="bg-success size-2 rounded-full" />
-                <span className="text-success">Face detected</span>
-              </>
-            ) : (
+            ) : !proctoring.facePresent ? (
               <>
                 <span className="bg-warning size-2 rounded-full" />
                 <span className="text-warning">No face in view</span>
+              </>
+            ) : gazeOn && !proctoring.gazeReady ? (
+              <>
+                <span className="bg-muted-foreground size-2 animate-pulse rounded-full" />
+                <span className="text-muted-foreground">Calibrating gaze…</span>
+              </>
+            ) : gazeOn && proctoring.lookingAway ? (
+              <>
+                <Eye className="text-danger size-3.5" />
+                <span className="text-danger">Look at the screen</span>
+              </>
+            ) : (
+              <>
+                <span className="bg-success size-2 rounded-full" />
+                <span className="text-success">
+                  {gazeOn ? "Eyes on screen" : "Face detected"}
+                </span>
               </>
             )}
           </div>

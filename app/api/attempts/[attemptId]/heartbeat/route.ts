@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm";
 import {
   finalizeAttempt,
   getAttemptForStudent,
+  recordGazeStrike,
   recordProctoringEvent,
   type ProctoringEventType,
 } from "@/lib/exams/attempts";
@@ -38,7 +39,15 @@ export async function POST(
 
   const body = await request.json().catch(() => ({}));
   const violation = (body as { violation?: unknown }).violation;
-  if (
+  const detail = (body as { detail?: unknown }).detail;
+
+  let gazeStrikes: number | undefined;
+  if (violation === "gaze_away") {
+    gazeStrikes = await recordGazeStrike(
+      attemptId,
+      typeof detail === "string" ? detail : undefined,
+    );
+  } else if (
     typeof violation === "string" &&
     LOGGABLE_EVENTS.includes(violation as ProctoringEventType)
   ) {
@@ -66,5 +75,8 @@ export async function POST(
     .set({ lastSeenAt: new Date() })
     .where(eq(examAttempts.id, attemptId));
 
-  return Response.json({ ok: true });
+  return Response.json({
+    ok: true,
+    ...(gazeStrikes !== undefined ? { gazeStrikes } : {}),
+  });
 }

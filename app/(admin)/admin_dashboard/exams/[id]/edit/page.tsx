@@ -59,6 +59,8 @@ export default async function EditExamPage({
           description: exam.description,
           durationMinutes: exam.durationMinutes,
           graceSeconds: exam.graceSeconds,
+          requireGazeCheck: exam.requireGazeCheck,
+          lookAwayGraceSeconds: exam.lookAwayGraceSeconds,
           status: exam.status,
           requireCamera: exam.requireCamera,
           autoSubmitOnLeave: exam.autoSubmitOnLeave,

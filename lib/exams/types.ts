@@ -3,6 +3,7 @@ export type SubmitReason =
   | "tab_hidden"
   | "window_blur"
   | "face_lost"
+  | "gaze_away"
   | "page_close"
   | "timeout";
 
@@ -11,6 +12,7 @@ export const SUBMIT_REASONS: SubmitReason[] = [
   "tab_hidden",
   "window_blur",
   "face_lost",
+  "gaze_away",
   "page_close",
   "timeout",
 ];
@@ -31,6 +33,8 @@ export type ExamRunnerExam = {
   requireCamera: boolean;
   autoSubmitOnLeave: boolean;
   graceSeconds: number;
+  requireGazeCheck: boolean;
+  lookAwayGraceSeconds: number;
 };
 
 export type ExamRunnerQuestion = {
@@ -43,4 +47,5 @@ export type ExamRunnerQuestion = {
 export type ExamRunnerAttempt = {
   id: string;
   startedAt: string;
+  gazeStrikes: number;
 };

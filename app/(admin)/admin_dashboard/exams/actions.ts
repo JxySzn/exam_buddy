@@ -60,6 +60,7 @@ function parseExamForm(formData: FormData):
       questions: QuestionInput[];
       requireCamera: boolean;
       autoSubmitOnLeave: boolean;
+      requireGazeCheck: boolean;
     }
   | { ok: false; state: CreateExamState } {
   const basics = examBasicsSchema.safeParse({
@@ -68,6 +69,7 @@ function parseExamForm(formData: FormData):
     description: formData.get("description") || undefined,
     durationMinutes: formData.get("durationMinutes"),
     graceSeconds: formData.get("graceSeconds"),
+    lookAwayGraceSeconds: formData.get("lookAwayGraceSeconds"),
     status: formData.get("status"),
   });
 
@@ -103,6 +105,7 @@ function parseExamForm(formData: FormData):
     questions: questionsResult.data,
     requireCamera: formData.get("requireCamera") === "on",
     autoSubmitOnLeave: formData.get("autoSubmitOnLeave") === "on",
+    requireGazeCheck: formData.get("requireGazeCheck") === "on",
   };
 }
 
@@ -133,8 +136,15 @@ export async function createExamAction(
   const parsed = parseExamForm(formData);
   if (!parsed.ok) return parsed.state;
 
-  const { title, subject, description, durationMinutes, graceSeconds, status } =
-    parsed.basics;
+  const {
+    title,
+    subject,
+    description,
+    durationMinutes,
+    graceSeconds,
+    lookAwayGraceSeconds,
+    status,
+  } = parsed.basics;
 
   try {
     const [exam] = await db
@@ -145,8 +155,10 @@ export async function createExamAction(
         description: description ?? null,
         durationMinutes,
         graceSeconds,
+        lookAwayGraceSeconds,
         requireCamera: parsed.requireCamera,
         autoSubmitOnLeave: parsed.autoSubmitOnLeave,
+        requireGazeCheck: parsed.requireGazeCheck,
         status,
         createdBy: session.sub,
       })
@@ -211,8 +223,15 @@ export async function updateExamAction(
     .where(eq(examAttempts.examId, examId))
     .limit(1);
 
-  const { title, subject, description, durationMinutes, graceSeconds, status } =
-    parsed.basics;
+  const {
+    title,
+    subject,
+    description,
+    durationMinutes,
+    graceSeconds,
+    lookAwayGraceSeconds,
+    status,
+  } = parsed.basics;
 
   const examUpdate = db
     .update(exams)
@@ -222,8 +241,10 @@ export async function updateExamAction(
       description: description ?? null,
       durationMinutes,
       graceSeconds,
+      lookAwayGraceSeconds,
       requireCamera: parsed.requireCamera,
       autoSubmitOnLeave: parsed.autoSubmitOnLeave,
+      requireGazeCheck: parsed.requireGazeCheck,
       status,
     })
     .where(eq(exams.id, examId));
@@ -424,6 +445,8 @@ export async function sendExamInvitesAction(input: {
       requireCamera: exam.requireCamera,
       autoSubmitOnLeave: exam.autoSubmitOnLeave,
       graceSeconds: exam.graceSeconds,
+      requireGazeCheck: exam.requireGazeCheck,
+      lookAwayGraceSeconds: exam.lookAwayGraceSeconds,
       examUrl,
       message,
     });

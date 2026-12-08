@@ -50,9 +50,11 @@ function proctoringSummary(exam: {
   requireCamera: boolean;
   autoSubmitOnLeave: boolean;
   graceSeconds: number;
+  requireGazeCheck: boolean;
 }) {
   const parts: string[] = [];
   if (exam.requireCamera) parts.push("Camera");
+  if (exam.requireCamera && exam.requireGazeCheck) parts.push("Gaze");
   if (exam.autoSubmitOnLeave) parts.push(`Auto-submit ${exam.graceSeconds}s`);
   return parts.length > 0 ? parts.join(" · ") : "Off";
 }

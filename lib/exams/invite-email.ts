@@ -25,6 +25,8 @@ export type ExamInviteEmailInput = {
   requireCamera: boolean;
   autoSubmitOnLeave: boolean;
   graceSeconds: number;
+  requireGazeCheck: boolean;
+  lookAwayGraceSeconds: number;
   examUrl: string;
   message?: string | null;
 };
@@ -46,6 +48,11 @@ function proctoringNotice(input: ExamInviteEmailInput) {
   const rules: string[] = [];
   if (input.requireCamera) {
     rules.push("Keep your camera on and your face visible for the whole exam.");
+  }
+  if (input.requireCamera && input.requireGazeCheck) {
+    rules.push(
+      `Look at the screen. Looking away sounds an alarm; after three warnings a ${input.lookAwayGraceSeconds}-second countdown submits the exam.`,
+    );
   }
   if (input.autoSubmitOnLeave) {
     rules.push(

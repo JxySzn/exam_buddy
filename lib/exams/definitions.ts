@@ -50,6 +50,11 @@ export const examBasicsSchema = z.object({
     .int()
     .min(5, { message: "Grace period must be at least 5 seconds." })
     .max(300, { message: "Grace period can be at most 300 seconds." }),
+  lookAwayGraceSeconds: z.coerce
+    .number()
+    .int()
+    .min(5, { message: "Look-away countdown must be at least 5 seconds." })
+    .max(60, { message: "Look-away countdown can be at most 60 seconds." }),
   status: z.enum(["draft", "live", "completed"]),
 });
 

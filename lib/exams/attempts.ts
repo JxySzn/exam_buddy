@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 
 import { db } from "@/db";
 import {
@@ -52,6 +52,22 @@ export async function recordProctoringEvent(
     type,
     detail: detail ?? null,
   });
+}
+
+/**
+ * Increments the persisted look-away counter for an attempt and logs the
+ * event. The counter lives on the server so reloading the page cannot reset
+ * the student's warnings.
+ */
+export async function recordGazeStrike(attemptId: string, detail?: string) {
+  const [row] = await db
+    .update(examAttempts)
+    .set({ gazeStrikes: sql`${examAttempts.gazeStrikes} + 1` })
+    .where(eq(examAttempts.id, attemptId))
+    .returning({ gazeStrikes: examAttempts.gazeStrikes });
+
+  await recordProctoringEvent(attemptId, "gaze_away", detail);
+  return row?.gazeStrikes ?? 0;
 }
 
 async function computeScore(attempt: ExamAttempt) {

@@ -9,10 +9,25 @@ import {
 } from "react";
 
 import type { SubmitReason } from "@/lib/exams/types";
+import {
+  ProctoringAnnouncer,
+  numberClip,
+} from "@/lib/proctoring/announcer";
+import {
+  AWAY_CONFIRM_MS,
+  GazeTracker,
+  WARNING_STRIKES,
+  computeGazeMetrics,
+} from "@/lib/proctoring/gaze";
+
+type HumanFace = {
+  annotations?: Record<string, { x: number; y: number }[] | undefined> | null;
+  rotation?: { angle?: { yaw?: number; pitch?: number } | null } | null;
+};
 
 type HumanInstance = {
   load: () => Promise<void>;
-  detect: (input: HTMLVideoElement) => Promise<{ face: unknown[] }>;
+  detect: (input: HTMLVideoElement) => Promise<{ face: HumanFace[] }>;
   close?: () => void;
 };
 
@@ -20,20 +35,36 @@ type HumanModule = {
   Human: new (config?: Record<string, unknown>) => HumanInstance;
 };
 
+export type ProctoringPhase = "idle" | "warning" | "countdown";
+
 export type ProctoringStatus = {
   cameraReady: boolean;
   cameraError: string | null;
   facePresent: boolean;
+  /** True once the gaze baseline has been captured. */
+  gazeReady: boolean;
+  /** True when the eyes/head are currently off-centre. */
+  lookingAway: boolean;
+  /** Look-away episodes counted for this attempt (persisted server-side). */
+  gazeStrikes: number;
+  phase: ProctoringPhase;
+  /** 1..3 while a warning is on screen. */
+  warningNumber: number | null;
   /** Seconds left before auto-submit, or null when not counting down. */
   graceRemaining: number | null;
   lastViolation: SubmitReason | null;
+  /** The browser blocked audio; the UI should ask for a click. */
+  soundBlocked: boolean;
 };
 
 type UseProctoringOptions = {
   enabled: boolean;
   requireCamera: boolean;
+  requireGazeCheck: boolean;
   autoSubmitOnLeave: boolean;
   graceSeconds: number;
+  lookAwayGraceSeconds: number;
+  initialGazeStrikes: number;
   videoRef: RefObject<HTMLVideoElement | null>;
   onAutoSubmit: (reason: SubmitReason) => void;
   onViolation?: (reason: SubmitReason) => void;
@@ -52,8 +83,8 @@ const HUMAN_CONFIG = {
       minConfidence: 0.5,
       modelPath: "blazeface.json",
     },
-    mesh: { enabled: false },
-    iris: { enabled: false },
+    mesh: { enabled: true, keepInvalid: false },
+    iris: { enabled: true },
     emotion: { enabled: false },
     antispoof: { enabled: false },
     liveness: { enabled: false },
@@ -68,12 +99,22 @@ const HUMAN_CONFIG = {
   filter: { enabled: false },
 };
 
+function wait(ms: number) {
+  return new Promise<void>((resolve) => {
+    window.setTimeout(resolve, ms);
+  });
+}
+
+/** How long a warning stays on screen before escalating if the student is still away. */
+const WARNING_HOLD_MS = 6000;
+
 /**
  * Runs exam proctoring on the client:
- * - presence-only face detection via @vladmandic/human (BlazeFace),
+ * - face presence and eye-gaze detection via @vladmandic/human,
+ * - a siren + spoken warnings when the student looks away,
+ * - a spoken 10-second countdown that auto-submits,
  * - tab switch / window blur detection,
- * - close/reload warnings,
- * - a grace countdown that auto-submits when time runs out.
+ * - close/reload warnings.
  *
  * The same rules are re-enforced server-side by the heartbeat and submit
  * routes, so disabling JS does not bypass the leave rule.
@@ -81,8 +122,11 @@ const HUMAN_CONFIG = {
 export function useProctoring({
   enabled,
   requireCamera,
+  requireGazeCheck,
   autoSubmitOnLeave,
   graceSeconds,
+  lookAwayGraceSeconds,
+  initialGazeStrikes,
   videoRef,
   onAutoSubmit,
   onViolation,
@@ -92,8 +136,14 @@ export function useProctoring({
     cameraReady: false,
     cameraError: null,
     facePresent: false,
+    gazeReady: false,
+    lookingAway: false,
+    gazeStrikes: initialGazeStrikes,
+    phase: "idle",
+    warningNumber: null,
     graceRemaining: null,
     lastViolation: null,
+    soundBlocked: false,
   });
 
   const streamRef = useRef<MediaStream | null>(null);
@@ -106,9 +156,45 @@ export function useProctoring({
   const armedRef = useRef(false);
   const callbacksRef = useRef({ onAutoSubmit, onViolation, onPageHide });
 
+  const announcerRef = useRef<ProctoringAnnouncer | null>(null);
+  const gazeTrackerRef = useRef<GazeTracker | null>(null);
+  const gazeStrikesRef = useRef(initialGazeStrikes);
+  const episodeRef = useRef(false);
+  const episodeTokenRef = useRef(0);
+  const awaySinceRef = useRef<number | null>(null);
+  const lookingAwayRef = useRef(false);
+  const gazeReadyRef = useRef(false);
+  const detectingRef = useRef(false);
+
   useEffect(() => {
     callbacksRef.current = { onAutoSubmit, onViolation, onPageHide };
   }, [onAutoSubmit, onViolation, onPageHide]);
+
+  const getAnnouncer = useCallback(() => {
+    if (!announcerRef.current) {
+      announcerRef.current = new ProctoringAnnouncer();
+    }
+    return announcerRef.current;
+  }, []);
+
+  const syncSoundBlocked = useCallback(() => {
+    const blocked = getAnnouncer().soundBlocked;
+    setStatus((current) =>
+      current.soundBlocked === blocked
+        ? current
+        : { ...current, soundBlocked: blocked },
+    );
+  }, [getAnnouncer]);
+
+  useEffect(() => {
+    if (initialGazeStrikes <= gazeStrikesRef.current) return;
+    gazeStrikesRef.current = initialGazeStrikes;
+    setStatus((current) =>
+      current.gazeStrikes === initialGazeStrikes
+        ? current
+        : { ...current, gazeStrikes: initialGazeStrikes },
+    );
+  }, [initialGazeStrikes]);
 
   const clearGrace = useCallback(() => {
     if (graceTimeoutRef.current !== null) {
@@ -131,11 +217,25 @@ export function useProctoring({
     );
   }, [clearGrace]);
 
+  const endGazeEpisode = useCallback(() => {
+    if (!episodeRef.current) return;
+    episodeRef.current = false;
+    episodeTokenRef.current += 1;
+    announcerRef.current?.stopAll();
+    setStatus((current) => ({
+      ...current,
+      phase: "idle",
+      warningNumber: null,
+      graceRemaining: null,
+    }));
+  }, []);
+
   const triggerLeave = useCallback(
     (reason: SubmitReason) => {
       if (submittedRef.current || graceReasonRef.current || !armedRef.current)
         return;
 
+      endGazeEpisode();
       graceReasonRef.current = reason;
       callbacksRef.current.onViolation?.(reason);
 
@@ -163,10 +263,124 @@ export function useProctoring({
         Math.max(1, graceSeconds) * 1000,
       );
     },
-    [clearGrace, graceSeconds],
+    [clearGrace, endGazeEpisode, graceSeconds],
   );
 
-  // Camera + presence-only face detection.
+  const startGazeEpisode = useCallback(() => {
+    if (
+      submittedRef.current ||
+      episodeRef.current ||
+      graceReasonRef.current ||
+      !armedRef.current
+    ) {
+      return;
+    }
+
+    episodeRef.current = true;
+    const token = episodeTokenRef.current + 1;
+    episodeTokenRef.current = token;
+
+    const announcer = getAnnouncer();
+    announcer.startSiren();
+    window.setTimeout(syncSoundBlocked, 600);
+
+    void (async () => {
+      let strikes = gazeStrikesRef.current;
+
+      while (true) {
+        strikes += 1;
+        gazeStrikesRef.current = strikes;
+        callbacksRef.current.onViolation?.("gaze_away");
+
+        if (strikes <= WARNING_STRIKES) {
+          setStatus((current) => ({
+            ...current,
+            phase: "warning",
+            warningNumber: strikes,
+            graceRemaining: null,
+            lastViolation: "gaze_away",
+            gazeStrikes: strikes,
+          }));
+
+          await announcer.play(`warning-${strikes}`);
+          if (token !== episodeTokenRef.current || submittedRef.current) return;
+
+          // Still looking away? Escalate instead of waiting forever.
+          await wait(WARNING_HOLD_MS);
+          if (token !== episodeTokenRef.current || submittedRef.current) return;
+          if (awaySinceRef.current === null) return;
+          continue;
+        }
+
+        setStatus((current) => ({
+          ...current,
+          phase: "countdown",
+          warningNumber: null,
+          graceRemaining: lookAwayGraceSeconds,
+          lastViolation: "gaze_away",
+          gazeStrikes: strikes,
+        }));
+
+        await announcer.play("countdown-intro");
+        if (token !== episodeTokenRef.current || submittedRef.current) return;
+
+        for (
+          let remaining = lookAwayGraceSeconds;
+          remaining >= 1;
+          remaining -= 1
+        ) {
+          setStatus((current) => ({ ...current, graceRemaining: remaining }));
+          if (remaining <= 10) {
+            void announcer.play(numberClip(remaining));
+          }
+          await wait(1000);
+          if (token !== episodeTokenRef.current || submittedRef.current) return;
+        }
+
+        if (token !== episodeTokenRef.current || submittedRef.current) return;
+        episodeRef.current = false;
+        announcer.stopAll();
+        submittedRef.current = true;
+        setStatus((current) => ({
+          ...current,
+          phase: "idle",
+          graceRemaining: 0,
+        }));
+        callbacksRef.current.onAutoSubmit("gaze_away");
+        return;
+      }
+    })();
+  }, [getAnnouncer, lookAwayGraceSeconds, syncSoundBlocked]);
+
+  // Unlock audio on the first gesture anywhere on the page. The dedicated
+  // "Test alarm" button calls the same unlock path with a visible result.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+
+    const handleGesture = () => {
+      void getAnnouncer()
+        .unlock()
+        .then((unlocked) => {
+          if (unlocked) syncSoundBlocked();
+        });
+    };
+
+    window.addEventListener("pointerdown", handleGesture, { once: true });
+    window.addEventListener("keydown", handleGesture, { once: true });
+    return () => {
+      window.removeEventListener("pointerdown", handleGesture);
+      window.removeEventListener("keydown", handleGesture);
+    };
+  }, [getAnnouncer, syncSoundBlocked]);
+
+  useEffect(() => {
+    return () => {
+      announcerRef.current?.destroy();
+      announcerRef.current = null;
+    };
+  }, []);
+
+  // Camera + face presence + gaze detection.
   useEffect(() => {
     if (!enabled || !requireCamera) return;
     let cancelled = false;
@@ -228,15 +442,25 @@ export function useProctoring({
         }
         humanRef.current = human;
 
+        if (requireGazeCheck) {
+          gazeTrackerRef.current = new GazeTracker();
+        }
+
+        const interval = requireGazeCheck ? 300 : 1500;
+
         detectTimerRef.current = window.setInterval(async () => {
           const video = videoRef.current;
           const instance = humanRef.current;
           if (!video || !instance || video.readyState < 2) return;
+          if (detectingRef.current) return;
+          detectingRef.current = true;
 
           try {
             const result = await instance.detect(video);
-            const present =
-              Array.isArray(result?.face) && result.face.length > 0;
+            const face = Array.isArray(result?.face)
+              ? result.face[0]
+              : undefined;
+            const present = Boolean(face);
 
             setStatus((current) =>
               current.facePresent === present
@@ -245,14 +469,61 @@ export function useProctoring({
             );
 
             if (!present) {
-              triggerLeave("face_lost");
-            } else if (graceReasonRef.current === "face_lost") {
-              cancelGrace();
+              awaySinceRef.current = null;
+              if (lookingAwayRef.current) {
+                lookingAwayRef.current = false;
+                setStatus((current) => ({ ...current, lookingAway: false }));
+              }
+              endGazeEpisode();
+              if (!graceReasonRef.current) triggerLeave("face_lost");
+              return;
+            }
+
+            if (graceReasonRef.current === "face_lost") cancelGrace();
+
+            if (!requireGazeCheck || !face) return;
+
+            const metrics = computeGazeMetrics(face);
+            const tracker = gazeTrackerRef.current;
+            if (!metrics || !tracker) return;
+
+            const verdict = tracker.push(metrics);
+
+            if (verdict.calibrated && !gazeReadyRef.current) {
+              gazeReadyRef.current = true;
+              setStatus((current) => ({ ...current, gazeReady: true }));
+            }
+
+            if (!verdict.calibrated || verdict.ignored) return;
+
+            if (verdict.lookingAway) {
+              if (awaySinceRef.current === null) {
+                awaySinceRef.current = performance.now();
+              }
+              if (!lookingAwayRef.current) {
+                lookingAwayRef.current = true;
+                setStatus((current) => ({ ...current, lookingAway: true }));
+              }
+              if (
+                !episodeRef.current &&
+                performance.now() - awaySinceRef.current >= AWAY_CONFIRM_MS
+              ) {
+                startGazeEpisode();
+              }
+            } else {
+              awaySinceRef.current = null;
+              if (lookingAwayRef.current) {
+                lookingAwayRef.current = false;
+                setStatus((current) => ({ ...current, lookingAway: false }));
+              }
+              endGazeEpisode();
             }
           } catch {
             // A single failed frame is not a violation.
+          } finally {
+            detectingRef.current = false;
           }
-        }, 1500);
+        }, interval);
       } catch (error) {
         console.error("Face detection failed to initialise", error);
       }
@@ -266,6 +537,15 @@ export function useProctoring({
         window.clearInterval(detectTimerRef.current);
         detectTimerRef.current = null;
       }
+      episodeRef.current = false;
+      episodeTokenRef.current += 1;
+      announcerRef.current?.stopAll();
+      gazeTrackerRef.current?.reset();
+      gazeTrackerRef.current = null;
+      gazeReadyRef.current = false;
+      lookingAwayRef.current = false;
+      awaySinceRef.current = null;
+      detectingRef.current = false;
       streamRef.current?.getTracks().forEach((track) => track.stop());
       streamRef.current = null;
       humanRef.current?.close?.();
@@ -275,14 +555,19 @@ export function useProctoring({
         ...current,
         cameraReady: false,
         facePresent: false,
+        gazeReady: false,
+        lookingAway: false,
       }));
     };
   }, [
     enabled,
     requireCamera,
+    requireGazeCheck,
     videoRef,
     triggerLeave,
     cancelGrace,
+    endGazeEpisode,
+    startGazeEpisode,
   ]);
 
   // Arm leave detection immediately when camera proctoring is not required.
@@ -349,5 +634,20 @@ export function useProctoring({
 
   useEffect(() => clearGrace, [clearGrace]);
 
-  return status;
+  const testAlarm = useCallback(async () => {
+    const announcer = getAnnouncer();
+    const unlocked = await announcer.unlock();
+    if (!unlocked) {
+      setStatus((current) => ({ ...current, soundBlocked: true }));
+      return;
+    }
+    setStatus((current) => ({ ...current, soundBlocked: false }));
+    announcer.startSiren();
+    window.setTimeout(() => announcer.stopSiren(), 1200);
+    await announcer.play("test-alarm");
+  }, [getAnnouncer]);
+
+  return { ...status, testAlarm };
 }
+
+export type ProctoringController = ReturnType<typeof useProctoring>;

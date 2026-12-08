@@ -24,6 +24,7 @@ export const proctoringEventTypeEnum = pgEnum("proctoring_event_type", [
   "tab_hidden",
   "window_blur",
   "face_lost",
+  "gaze_away",
   "page_close",
   "timeout",
   "auto_submitted",
@@ -55,6 +56,10 @@ export const exams = pgTable(
     requireCamera: boolean("require_camera").notNull().default(true),
     autoSubmitOnLeave: boolean("auto_submit_on_leave").notNull().default(true),
     graceSeconds: integer("grace_seconds").notNull().default(10),
+    requireGazeCheck: boolean("require_gaze_check").notNull().default(true),
+    lookAwayGraceSeconds: integer("look_away_grace_seconds")
+      .notNull()
+      .default(10),
     status: examStatusEnum("status").notNull().default("draft"),
     createdBy: uuid("created_by").references(() => users.id, {
       onDelete: "set null",
@@ -136,6 +141,7 @@ export const examAttempts = pgTable(
     status: attemptStatusEnum("status").notNull().default("in_progress"),
     autoSubmitted: boolean("auto_submitted").notNull().default(false),
     submitReason: text("submit_reason"),
+    gazeStrikes: integer("gaze_strikes").notNull().default(0),
     score: integer("score"),
     startedAt: timestamp("started_at", { withTimezone: true })
       .notNull()

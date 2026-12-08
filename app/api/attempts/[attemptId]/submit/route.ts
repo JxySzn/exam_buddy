@@ -11,6 +11,7 @@ const VIOLATION_EVENTS: ProctoringEventType[] = [
   "tab_hidden",
   "window_blur",
   "face_lost",
+  "gaze_away",
   "page_close",
 ];
 
