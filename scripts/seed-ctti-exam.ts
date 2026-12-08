@@ -12,9 +12,9 @@ const { cttiExamQuestions, englishQuestions, mathQuestions } = await import(
 );
 
 const EXAM_TITLE = "CTTI DISCOUNT EXAM";
-const EXAM_SUBJECT = "100 Level (Mathematics & English)";
+const EXAM_SUBJECT = "200 Level (Mathematics & English)";
 const EXAM_DESCRIPTION =
-  "A 100-question first-year assessment covering MTH 101 (Mathematics) and ENG 101 (English). Questions 1–50 are Mathematics and questions 51–100 are English, one point each.";
+  "A 100-question second-year assessment covering 200-level Mathematics and English. Questions 1–50 are Mathematics and questions 51–100 are English, one point each.";
 const replace = process.argv.includes("--replace");
 
 function validateBank() {
