@@ -21,25 +21,24 @@ import { Label } from "@/components/ui/label";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Textarea } from "@/components/ui/textarea";
 import { MAX_MESSAGES_PER_SEND } from "@/lib/exams/limits";
-import { renderExamInviteEmail } from "@/lib/exams/invite-email";
-
 import { sendExamInvitesAction } from "./actions";
 import type { AdminExamRow, StudentOption } from "./exams-table";
 
 const emailSchema = z.email();
+
+const inputClassName =
+  "border-white/30 bg-white text-[var(--tf-purple-900)] placeholder:text-[var(--tf-purple-600)] focus-visible:border-white focus-visible:ring-white/30 dark:bg-white";
 
 export function DraftEmailDialog({
   open,
   onOpenChange,
   exams,
   students,
-  appOrigin,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   exams: AdminExamRow[];
   students: StudentOption[];
-  appOrigin: string;
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -48,7 +47,6 @@ export function DraftEmailDialog({
           <DraftEmailForm
             exams={exams}
             students={students}
-            appOrigin={appOrigin}
             onClose={() => onOpenChange(false)}
           />
         ) : null}
@@ -60,12 +58,10 @@ export function DraftEmailDialog({
 function DraftEmailForm({
   exams,
   students,
-  appOrigin,
   onClose,
 }: {
   exams: AdminExamRow[];
   students: StudentOption[];
-  appOrigin: string;
   onClose: () => void;
 }) {
   const [recipients, setRecipients] = useState<string[]>([]);
@@ -89,22 +85,6 @@ function DraftEmailForm({
         student.email.toLowerCase().includes(query),
     );
   }, [students, studentQuery]);
-
-  const preview = useMemo(() => {
-    const first = exams[0];
-    return renderExamInviteEmail({
-      title: first.title,
-      subject: first.subject,
-      description: first.description,
-      durationMinutes: first.durationMinutes,
-      questionCount: first.questionCount,
-      requireCamera: first.requireCamera,
-      autoSubmitOnLeave: first.autoSubmitOnLeave,
-      graceSeconds: first.graceSeconds,
-      examUrl: `${appOrigin}/exam/${first.id}`,
-      message: message.trim() || null,
-    }).html;
-  }, [exams, appOrigin, message]);
 
   function toggleRecipient(email: string, checked: boolean) {
     setRecipients((previous) => {
@@ -213,7 +193,7 @@ function DraftEmailForm({
                 placeholder="Search students by name or email"
                 aria-label="Search students"
                 autoComplete="off"
-                className="pl-9! border-white/30 bg-white/10 text-white placeholder:text-white/60 focus-visible:border-white focus-visible:ring-white/30"
+                className={`pl-9! ${inputClassName}`}
               />
             </div>
             {students.length === 0 ? (
@@ -284,7 +264,7 @@ function DraftEmailForm({
                 }}
                 placeholder="name@example.com"
                 aria-invalid={!!manualError}
-                className="border-white/30 bg-white/10 text-white placeholder:text-white/60 focus-visible:border-white focus-visible:ring-white/30"
+                className={inputClassName}
               />
               <Button
                 type="button"
@@ -349,26 +329,7 @@ function DraftEmailForm({
               placeholder="Good luck. Reach out if the camera gives you trouble."
               rows={3}
               maxLength={1000}
-              className="border-white/30 bg-white/10 text-white placeholder:text-white/60 focus-visible:border-white focus-visible:ring-white/30"
-            />
-          </section>
-
-          <section className="flex flex-col gap-2">
-            <div className="flex items-center justify-between gap-2">
-              <Label className="text-white/70 text-xs font-semibold uppercase">
-                Preview
-              </Label>
-              {exams.length > 1 ? (
-                <span className="text-white/70 text-xs">
-                  Showing “{exams[0].title}”
-                </span>
-              ) : null}
-            </div>
-            <iframe
-              title="Email preview"
-              srcDoc={preview}
-              sandbox=""
-              className="border-border bg-muted h-[460px] w-full rounded-lg border"
+              className={inputClassName}
             />
           </section>
         </div>

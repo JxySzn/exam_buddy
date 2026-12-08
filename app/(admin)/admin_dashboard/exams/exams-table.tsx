@@ -327,7 +327,6 @@ export function ExamsTable({
         onOpenChange={setEmailOpen}
         exams={selectedExams}
         students={students}
-        appOrigin={appOrigin}
       />
 
       <AlertDialog
