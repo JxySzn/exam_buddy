@@ -79,21 +79,13 @@ export default function ExamPage({
   );
 }
 
-async function ExamContent({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
+async function ExamContent({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!UUID_RE.test(id)) {
     notFound();
   }
 
-  const [exam] = await db
-    .select()
-    .from(exams)
-    .where(eq(exams.id, id))
-    .limit(1);
+  const [exam] = await db.select().from(exams).where(eq(exams.id, id)).limit(1);
 
   if (!exam) {
     notFound();
@@ -157,62 +149,80 @@ async function ExamContent({
 
   if (!existingAttempt) {
     return (
-      <CenteredCard>
-        <Card>
-          <CardHeader className="gap-2">
-            <CardTitle className="text-2xl">{exam.title}</CardTitle>
-            <CardDescription>{exam.description ?? exam.subject}</CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-5">
-            <ul className="text-muted-foreground flex flex-col gap-2.5 text-sm">
-              <li className="flex items-center gap-2">
-                <BookOpen className="size-4" />
+      <div className="min-h-svh bg-background">
+        <div className="mx-auto flex w-full max-w-3xl flex-col gap-12 px-8 py-16 lg:gap-16 lg:py-24">
+          <header className="flex flex-col gap-4">
+            <p className="text-muted-foreground text-sm font-medium tracking-wider uppercase lg:text-base">
+              Exam
+            </p>
+            <h1 className="text-4xl font-semibold tracking-tight lg:text-6xl">
+              {exam.title}
+            </h1>
+            <p className="text-muted-foreground text-lg lg:text-xl">
+              {exam.description ?? exam.subject}
+            </p>
+          </header>
+
+          <section className="flex flex-col">
+            <ul className="text-muted-foreground flex flex-col divide-y text-lg lg:text-xl">
+              <li className="flex items-center gap-4 py-5">
+                <BookOpen className="size-5 shrink-0" />
                 {exam.subject}
               </li>
-              <li className="flex items-center gap-2">
-                <Clock className="size-4" />
+              <li className="flex items-center gap-4 py-5">
+                <Clock className="size-5 shrink-0" />
                 {exam.durationMinutes} minutes
               </li>
-              <li className="flex items-center gap-2">
-                <ListChecks className="size-4" />
+              <li className="flex items-center gap-4 py-5">
+                <ListChecks className="size-5 shrink-0" />
                 {exam.requireCamera
                   ? "Camera proctoring is on"
                   : "Camera proctoring is off"}
               </li>
               {exam.requireCamera && exam.requireGazeCheck ? (
-                <li className="flex items-center gap-2 text-warning">
-                  <Eye className="size-4" />
+                <li className="text-warning flex items-center gap-4 py-5">
+                  <Eye className="size-5 shrink-0" />
                   Looking away sounds an alarm — 3 warnings, then a{" "}
                   {exam.lookAwayGraceSeconds}s countdown
                 </li>
               ) : null}
               {exam.autoSubmitOnLeave ? (
-                <li className="flex items-center gap-2 text-warning">
-                  <ShieldAlert className="size-4" />
+                <li className="text-warning flex items-center gap-4 py-5">
+                  <ShieldAlert className="size-5 shrink-0" />
                   Leaving for more than {exam.graceSeconds}s submits the exam
                 </li>
               ) : null}
             </ul>
+          </section>
 
-            {exam.requireCamera ? (
-              <p className="text-muted-foreground text-xs">
+          {exam.requireCamera ? (
+            <section className="flex flex-col gap-3">
+              <h2 className="text-xl font-semibold lg:text-2xl">
+                Before you start
+              </h2>
+              <p className="text-muted-foreground text-base leading-relaxed lg:text-lg">
                 Your browser will ask for camera access. A human face must stay
                 in view for the whole exam.
               </p>
-            ) : null}
+            </section>
+          ) : null}
 
-            <p className="text-muted-foreground text-xs">
+          <footer className="flex flex-col gap-6 border-t pt-10 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-muted-foreground text-base lg:text-lg">
               Signed in as {user.email}
             </p>
-
             <form action={startExamAction.bind(null, exam.id)}>
-              <Button type="submit" className="w-full">
+              <Button
+                type="submit"
+                size="lg"
+                className="h-14 w-full px-10 text-base lg:h-16 lg:text-lg sm:w-auto"
+              >
                 Start exam
               </Button>
             </form>
-          </CardContent>
-        </Card>
-      </CenteredCard>
+          </footer>
+        </div>
+      </div>
     );
   }
 
