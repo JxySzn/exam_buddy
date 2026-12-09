@@ -8,7 +8,7 @@ import {
   recordProctoringEvent,
   type ProctoringEventType,
 } from "@/lib/exams/attempts";
-import { getSession } from "@/lib/auth/session";
+import { deleteSession, getSession } from "@/lib/auth/session";
 
 const LOGGABLE_EVENTS: ProctoringEventType[] = [
   "tab_hidden",
@@ -34,6 +34,7 @@ export async function POST(
 
   const { attempt, exam } = context;
   if (attempt.status === "submitted") {
+    await deleteSession();
     return Response.json({ submitted: true });
   }
 
@@ -67,6 +68,7 @@ export async function POST(
       `Heartbeat gap of ${Math.round(awayMs / 1000)}s (grace ${exam.graceSeconds}s).`,
     );
     await finalizeAttempt(attemptId, { auto: true, reason: "timeout" });
+    await deleteSession();
     return Response.json({ submitted: true, reason: "timeout" });
   }
 

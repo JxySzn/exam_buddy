@@ -21,37 +21,35 @@ const OUTPUT_DIR = "public/audio/proctor";
 const MODEL_ID = "onnx-community/Kokoro-82M-v1.0-ONNX";
 const VOICE = "af_heart";
 
+const ONES = [
+  "zero", "one", "two", "three", "four", "five", "six", "seven", "eight",
+  "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen",
+  "sixteen", "seventeen", "eighteen", "nineteen",
+];
+const TENS = ["", "", "twenty", "thirty", "forty", "fifty", "sixty"];
+
+function numberWords(value: number) {
+  if (value < 20) return ONES[value];
+  const tens = TENS[Math.floor(value / 10)];
+  const ones = value % 10;
+  return ones === 0 ? tens : `${tens}-${ONES[ones]}`;
+}
+
 const CLIPS: Record<string, string> = {
   "warning-1": "Do not look away. Warning one of three.",
   "warning-2": "Do not look away. Warning two of three.",
   "warning-3": "Do not look away. Final warning.",
   "countdown-intro": "Do not look away.",
-  ten: "Ten.",
-  nine: "Nine.",
-  eight: "Eight.",
-  seven: "Seven.",
-  six: "Six.",
-  five: "Five.",
-  four: "Four.",
-  three: "Three.",
-  two: "Two.",
-  one: "One.",
-  "test-alarm":
-    "This is the proctoring alarm. If you look away from the screen, it will sound like this.",
 };
 
-const NUMBERS = new Set([
-  "ten",
-  "nine",
-  "eight",
-  "seven",
-  "six",
-  "five",
-  "four",
-  "three",
-  "two",
-  "one",
-]);
+for (let value = 1; value <= 60; value += 1) {
+  const words = numberWords(value);
+  CLIPS[`count-${value}`] = `${words[0].toUpperCase()}${words.slice(1)}.`;
+}
+
+const NUMBERS = new Set(
+  Object.keys(CLIPS).filter((name) => name.startsWith("count-")),
+);
 
 const TRIM_SILENCE =
   "silenceremove=start_periods=1:start_threshold=-50dB:start_silence=0.05," +

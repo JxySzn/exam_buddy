@@ -5,7 +5,7 @@ import {
   type ProctoringEventType,
 } from "@/lib/exams/attempts";
 import { isSubmitReason } from "@/lib/exams/types";
-import { getSession } from "@/lib/auth/session";
+import { deleteSession, getSession } from "@/lib/auth/session";
 
 const VIOLATION_EVENTS: ProctoringEventType[] = [
   "tab_hidden",
@@ -40,6 +40,7 @@ export async function POST(
       : "manual";
 
   if (context.attempt.status === "submitted") {
+    await deleteSession();
     return Response.json({
       ok: true,
       submitted: true,
@@ -63,6 +64,8 @@ export async function POST(
   if (!result) {
     return Response.json({ error: "not_found" }, { status: 404 });
   }
+
+  await deleteSession();
 
   return Response.json({
     ok: true,

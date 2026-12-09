@@ -69,6 +69,8 @@ type UseProctoringOptions = {
   onAutoSubmit: (reason: SubmitReason) => void;
   onViolation?: (reason: SubmitReason) => void;
   onPageHide?: () => void;
+  /** While true, losing focus or visibility is expected (an exam link window is open). */
+  leaveSuspendedRef?: RefObject<boolean>;
 };
 
 const HUMAN_CONFIG = {
@@ -131,6 +133,7 @@ export function useProctoring({
   onAutoSubmit,
   onViolation,
   onPageHide,
+  leaveSuspendedRef,
 }: UseProctoringOptions) {
   const [status, setStatus] = useState<ProctoringStatus>({
     cameraReady: false,
@@ -330,9 +333,7 @@ export function useProctoring({
           remaining -= 1
         ) {
           setStatus((current) => ({ ...current, graceRemaining: remaining }));
-          if (remaining <= 10) {
-            void announcer.play(numberClip(remaining));
-          }
+          void announcer.play(numberClip(remaining));
           await wait(1000);
           if (token !== episodeTokenRef.current || submittedRef.current) return;
         }
@@ -586,14 +587,18 @@ export function useProctoring({
 
     const handleVisibility = () => {
       if (document.visibilityState === "hidden") {
-        if (autoSubmitOnLeave) triggerLeave("tab_hidden");
+        if (autoSubmitOnLeave && !leaveSuspendedRef?.current) {
+          triggerLeave("tab_hidden");
+        }
         return;
       }
       if (graceReasonRef.current === "tab_hidden") cancelGrace();
     };
 
     const handleBlur = () => {
-      if (autoSubmitOnLeave) triggerLeave("window_blur");
+      if (autoSubmitOnLeave && !leaveSuspendedRef?.current) {
+        triggerLeave("window_blur");
+      }
     };
 
     const handleFocus = () => {
@@ -630,24 +635,20 @@ export function useProctoring({
       window.removeEventListener("beforeunload", handleBeforeUnload);
       window.removeEventListener("pagehide", handlePageHide);
     };
-  }, [enabled, autoSubmitOnLeave, triggerLeave, cancelGrace]);
+  }, [enabled, autoSubmitOnLeave, triggerLeave, cancelGrace, leaveSuspendedRef]);
 
   useEffect(() => clearGrace, [clearGrace]);
 
-  const testAlarm = useCallback(async () => {
-    const announcer = getAnnouncer();
-    const unlocked = await announcer.unlock();
-    if (!unlocked) {
-      setStatus((current) => ({ ...current, soundBlocked: true }));
-      return;
-    }
-    setStatus((current) => ({ ...current, soundBlocked: false }));
-    announcer.startSiren();
-    window.setTimeout(() => announcer.stopSiren(), 1200);
-    await announcer.play("test-alarm");
+  const enableSound = useCallback(async () => {
+    const unlocked = await getAnnouncer().unlock();
+    setStatus((current) =>
+      current.soundBlocked === !unlocked
+        ? current
+        : { ...current, soundBlocked: !unlocked },
+    );
   }, [getAnnouncer]);
 
-  return { ...status, testAlarm };
+  return { ...status, enableSound };
 }
 
 export type ProctoringController = ReturnType<typeof useProctoring>;

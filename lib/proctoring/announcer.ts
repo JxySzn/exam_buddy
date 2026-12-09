@@ -12,26 +12,21 @@
 
 const CLIP_PATH = "/audio/proctor";
 
-const NUMBER_CLIPS: Record<number, string> = {
-  10: "ten",
-  9: "nine",
-  8: "eight",
-  7: "seven",
-  6: "six",
-  5: "five",
-  4: "four",
-  3: "three",
-  2: "two",
-  1: "one",
-};
+/** Largest countdown the clips cover; exams allow up to 60 seconds. */
+export const MAX_COUNT_CLIP = 60;
+
+/** Voice gain above 1.0 makes the spoken countdown louder than the browser's HTML audio maximum. */
+const VOICE_GAIN = 2.5;
 
 export function numberClip(value: number) {
-  return NUMBER_CLIPS[value] ?? "one";
+  const clamped = Math.min(MAX_COUNT_CLIP, Math.max(1, Math.round(value)));
+  return `count-${clamped}`;
 }
 
 export class ProctoringAnnouncer {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
+  private voiceGain: GainNode | null = null;
   private sirenGain: GainNode | null = null;
   private sirenOscillators: OscillatorNode[] = [];
   private sirenLfo: OscillatorNode | null = null;
@@ -59,6 +54,15 @@ export class ProctoringAnnouncer {
         this.master = this.ctx.createGain();
         this.master.gain.value = 1;
         this.master.connect(this.ctx.destination);
+
+        const limiter = this.ctx.createDynamicsCompressor();
+        limiter.threshold.value = -6;
+        limiter.ratio.value = 12;
+        limiter.connect(this.master);
+
+        this.voiceGain = this.ctx.createGain();
+        this.voiceGain.gain.value = VOICE_GAIN;
+        this.voiceGain.connect(limiter);
       }
 
       if (this.ctx.state === "suspended") {
@@ -218,6 +222,16 @@ export class ProctoringAnnouncer {
     this.currentAudio = audio;
     if (duck) this.duck(true);
 
+    let source: MediaElementAudioSourceNode | null = null;
+    if (this.ctx && this.voiceGain && this.ctx.state === "running") {
+      try {
+        source = this.ctx.createMediaElementSource(audio);
+        source.connect(this.voiceGain);
+      } catch {
+        source = null;
+      }
+    }
+
     return new Promise<boolean>((resolve) => {
       let settled = false;
       let timer: number | null = null;
@@ -230,6 +244,7 @@ export class ProctoringAnnouncer {
         if (this.currentAudio === audio) this.currentAudio = null;
         if (this.finishCurrent === finishCurrent) this.finishCurrent = null;
         if (duck) this.duck(false);
+        source?.disconnect();
         resolve(ok);
       };
 

@@ -1,6 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MouseEvent,
+} from "react";
 import { useRouter } from "next/navigation";
 import {
   Camera,
@@ -52,6 +59,10 @@ function formatTime(totalSeconds: number) {
     : `${pad(minutes)}:${pad(rest)}`;
 }
 
+const EXAM_LINK_WINDOW = "exam_link_window";
+const EXAM_LINK_WINDOW_FEATURES =
+  "popup=yes,width=1100,height=760,menubar=no,toolbar=no,location=no,status=no,resizable=yes,scrollbars=yes";
+
 const VIOLATION_LABELS: Record<SubmitReason, string> = {
   manual: "you submitted the exam",
   tab_hidden: "you switched away from the exam tab",
@@ -70,6 +81,9 @@ export function ExamRunner({
 }: ExamRunnerProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const submittedRef = useRef(false);
+  const linkWindowRef = useRef<Window | null>(null);
+  const linkWatchRef = useRef<number | null>(null);
+  const linkWindowOpenRef = useRef(false);
   const router = useRouter();
   const [answers, setAnswers] =
     useState<Record<string, string | null>>(initialAnswers);
@@ -97,6 +111,69 @@ export function ExamRunner({
     ),
   );
 
+  const closeLinkWindow = useCallback(() => {
+    if (linkWatchRef.current !== null) {
+      window.clearInterval(linkWatchRef.current);
+      linkWatchRef.current = null;
+    }
+    linkWindowRef.current?.close();
+    linkWindowRef.current = null;
+    linkWindowOpenRef.current = false;
+  }, []);
+
+  const openLinkWindow = useCallback(
+    (url: string) => {
+      const existing = linkWindowRef.current;
+      if (existing && !existing.closed) {
+        existing.location.href = url;
+        existing.focus();
+        return;
+      }
+
+      linkWindowOpenRef.current = true;
+      const win = window.open(url, EXAM_LINK_WINDOW, EXAM_LINK_WINDOW_FEATURES);
+      if (!win) {
+        linkWindowOpenRef.current = false;
+        setNotice(
+          "The link was blocked. Allow pop-ups for this exam to open links.",
+        );
+        return;
+      }
+
+      linkWindowRef.current = win;
+      linkWatchRef.current = window.setInterval(() => {
+        if (!win.closed) return;
+        closeLinkWindow();
+        window.focus();
+      }, 500);
+    },
+    [closeLinkWindow],
+  );
+
+  const handleLinkClick = useCallback(
+    (event: MouseEvent<HTMLDivElement>) => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      const anchor = target.closest("a[href]");
+      if (!(anchor instanceof HTMLAnchorElement)) return;
+
+      event.preventDefault();
+      event.stopPropagation();
+
+      let url: URL;
+      try {
+        url = new URL(anchor.href);
+      } catch {
+        return;
+      }
+      if (url.protocol !== "http:" && url.protocol !== "https:") return;
+      openLinkWindow(url.href);
+    },
+    [openLinkWindow],
+  );
+
+  useEffect(() => closeLinkWindow, [closeLinkWindow]);
+
   const submit = useCallback(
     async (reason: SubmitReason) => {
       if (submittedRef.current) return;
@@ -112,7 +189,7 @@ export function ExamRunner({
       } catch {
         // The server heartbeat safety net will finalize the attempt.
       }
-      router.refresh();
+      router.replace("/exam-submitted");
     },
     [attempt.id, router],
   );
@@ -133,7 +210,7 @@ export function ExamRunner({
         };
         if (data.submitted && !submittedRef.current) {
           submittedRef.current = true;
-          router.refresh();
+          router.replace("/exam-submitted");
         }
       } catch {
         // Ignore transient network errors.
@@ -169,6 +246,7 @@ export function ExamRunner({
       void sendHeartbeat(reason);
     },
     onPageHide: handlePageHide,
+    leaveSuspendedRef: linkWindowOpenRef,
   });
 
   // Heartbeat keeps lastSeenAt fresh and re-enables server-side enforcement.
@@ -218,7 +296,11 @@ export function ExamRunner({
     questions.length === 0 ? 0 : (answeredCount / questions.length) * 100;
 
   return (
-    <div className="flex min-h-svh flex-col bg-background">
+    <div
+      className="flex min-h-svh flex-col bg-background"
+      onClickCapture={handleLinkClick}
+      onAuxClickCapture={handleLinkClick}
+    >
       <header className="border-border bg-background/95 sticky top-0 z-20 border-b backdrop-blur">
         <div className="mx-auto flex w-full max-w-3xl items-center justify-between gap-4 px-4 py-3">
           <div className="min-w-0">
@@ -337,7 +419,7 @@ export function ExamRunner({
               type="button"
               size="sm"
               variant="outline"
-              onClick={() => void proctoring.testAlarm()}
+              onClick={() => void proctoring.enableSound()}
             >
               Enable sound
             </Button>
@@ -428,14 +510,6 @@ export function ExamRunner({
                 : "Auto-submit on leaving is disabled for this exam."}
           </p>
           <div className="flex shrink-0 items-center gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => void proctoring.testAlarm()}
-            >
-              <Volume2 className="size-4" />
-              Test alarm
-            </Button>
             <Button
               type="button"
               onClick={() => void submit("manual")}
