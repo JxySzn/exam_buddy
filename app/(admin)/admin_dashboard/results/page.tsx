@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { connection } from "next/server";
 import { format } from "date-fns";
 import { asc, desc, eq, sum } from "drizzle-orm";
 import { ClipboardCheck, GraduationCap, Target, Trophy } from "lucide-react";
@@ -55,6 +56,10 @@ function buildSubmissionSeries(dates: Date[]) {
 }
 
 async function ResultsDashboard() {
+  // Defer to request time so prerendering ships the Suspense fallback
+  // instead of hitting the database while generating the static shell.
+  await connection();
+
   const attemptRows = await db
     .select({
       id: examAttempts.id,

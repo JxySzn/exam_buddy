@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { connection } from "next/server";
 import Link from "next/link";
 import { format } from "date-fns";
 import { count, desc, eq, sum } from "drizzle-orm";
@@ -78,6 +79,10 @@ function scoreBadgeClassName(percent: number | null) {
 }
 
 async function OverviewDashboard() {
+  // Defer to request time so prerendering ships the Suspense fallback
+  // instead of hitting the database while generating the static shell.
+  await connection();
+
   const examRows = await withDbRetry(() =>
     db
       .select({

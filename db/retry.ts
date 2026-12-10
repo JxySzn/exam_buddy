@@ -88,6 +88,35 @@ function extractSqlStateAndStatus(error: unknown): {
   return {};
 }
 
+// Human-readable cause chain ("outer <- inner <- root cause") for logging.
+// Drizzle's top-level message is only "Failed query: select …"; the
+// actionable reason (fetch failed, endpoint suspended, …) is in .cause.
+function formatErrorChain(error: unknown): string {
+  const messages: string[] = [];
+  let current: unknown = error;
+  const seen = new Set<object>();
+  while (
+    current &&
+    typeof current === "object" &&
+    !seen.has(current as object)
+  ) {
+    seen.add(current as object);
+    const shape = current as ErrorShape;
+    if (
+      typeof shape.message === "string" &&
+      shape.message &&
+      !messages.includes(shape.message)
+    ) {
+      messages.push(shape.message);
+    }
+    current = shape.cause;
+  }
+  if (messages.length === 0 && typeof error === "string") {
+    messages.push(error);
+  }
+  return messages.join(" <- ");
+}
+
 export function isTransientDbError(error: unknown): boolean {
   const { sqlState, status } = extractSqlStateAndStatus(error);
 
@@ -122,8 +151,18 @@ export async function withDbRetry<T>(
       if (isLastAttempt || !isTransientDbError(error)) throw error;
       const message =
         error instanceof Error ? error.message : "transient database error";
+      const chain = formatErrorChain(error) || message;
+      const { sqlState, status } = extractSqlStateAndStatus(error);
+      const detail = [
+        chain,
+        sqlState ? `sqlstate=${sqlState}` : "",
+        status !== undefined ? `status=${status}` : "",
+      ]
+        .filter(Boolean)
+        .join(" | ")
+        .slice(0, 500);
       console.warn(
-        `[db] transient error on attempt ${attempt + 1}, retrying: ${message}`,
+        `[db] transient error on attempt ${attempt + 1}, retrying: ${detail}`,
       );
       await new Promise((resolve) => setTimeout(resolve, delaysMs[attempt]));
     }

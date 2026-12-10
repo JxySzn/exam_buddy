@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { connection } from "next/server";
 import Link from "next/link";
 import { asc, count, desc, eq, sum } from "drizzle-orm";
 import { Plus } from "lucide-react";
@@ -56,6 +57,10 @@ function formatDate(value: Date) {
 }
 
 async function ExamsDashboard() {
+  // Defer to request time so prerendering ships the Suspense fallback
+  // instead of hitting the database while generating the static shell.
+  await connection();
+
   const rows = await withDbRetry(() =>
     db.select().from(exams).orderBy(desc(exams.createdAt)),
   );
