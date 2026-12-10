@@ -83,7 +83,6 @@ export type AdminExamRow = {
   status: "draft" | "live" | "completed";
   createdAt: string;
   createdLabel: string;
-  proctoring: string;
   attempts: number;
   questionCount: number;
   totalPoints: number;
@@ -96,7 +95,7 @@ export type StudentOption = {
 };
 
 type StatusFilter = "all" | AdminExamRow["status"];
-type SortKey = "title" | "createdAt" | "attempts";
+type SortKey = "title" | "createdAt" | "attempts" | "questionCount";
 type SortDirection = "asc" | "desc";
 
 type SortState = {
@@ -212,6 +211,8 @@ export function ExamsTable({
     const direction = sort.direction === "asc" ? 1 : -1;
     return [...rows].sort((a, b) => {
       if (sort.key === "attempts") return (a.attempts - b.attempts) * direction;
+      if (sort.key === "questionCount")
+        return (a.questionCount - b.questionCount) * direction;
       if (sort.key === "createdAt") {
         return (
           (new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()) *
@@ -447,9 +448,13 @@ export function ExamsTable({
                   onSort={toggleSort}
                   className="px-4"
                 />
-                <TableHead className="px-4 text-[13px] font-semibold">
-                  Proctoring
-                </TableHead>
+                <SortableHead
+                  label="Questions"
+                  sortKey="questionCount"
+                  sort={sort}
+                  onSort={toggleSort}
+                  className="px-4"
+                />
                 <SortableHead
                   label="Attempts"
                   sortKey="attempts"
@@ -492,8 +497,8 @@ export function ExamsTable({
                   <TableCell className="text-muted-foreground px-4 py-3">
                     {exam.createdLabel}
                   </TableCell>
-                  <TableCell className="text-muted-foreground px-4 py-3 text-xs">
-                    {exam.proctoring}
+                  <TableCell className="px-4 py-3 tabular-nums">
+                    {exam.questionCount}
                   </TableCell>
                   <TableCell className="px-4 py-3 tabular-nums">
                     {exam.attempts}

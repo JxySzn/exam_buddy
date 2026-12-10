@@ -294,31 +294,36 @@ async function OverviewDashboard() {
             <ArrowRight className="size-3.5" />
           </Link>
         </div>
-        {recentSubmissions.length === 0 ? (
-          <p className="text-muted-foreground px-5 py-10 text-center text-sm">
-            No submissions yet. Results will appear here once students submit
-            an exam.
-          </p>
-        ) : (
-          <Table>
-            <TableHeader className="bg-muted [&_tr]:border-b">
-              <TableRow className="hover:bg-transparent">
-                <TableHead className="px-4 text-[13px] font-semibold">
-                  Student
-                </TableHead>
-                <TableHead className="px-4 text-[13px] font-semibold">
-                  Exam
-                </TableHead>
-                <TableHead className="px-4 text-[13px] font-semibold">
-                  Date
-                </TableHead>
-                <TableHead className="px-4 text-[13px] font-semibold">
-                  Score
-                </TableHead>
+        <Table>
+          <TableHeader className="bg-muted [&_tr]:border-b">
+            <TableRow className="hover:bg-transparent">
+              <TableHead className="px-4 text-[13px] font-semibold">
+                Student
+              </TableHead>
+              <TableHead className="px-4 text-[13px] font-semibold">
+                Exam
+              </TableHead>
+              <TableHead className="px-4 text-[13px] font-semibold">
+                Date
+              </TableHead>
+              <TableHead className="px-4 text-[13px] font-semibold">
+                Score
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {recentSubmissions.length === 0 ? (
+              <TableRow>
+                <TableCell
+                  colSpan={4}
+                  className="text-muted-foreground px-4 py-10 text-center text-sm"
+                >
+                  No submissions yet. Results will appear here once students
+                  submit an exam.
+                </TableCell>
               </TableRow>
-            </TableHeader>
-            <TableBody>
-              {recentSubmissions.map((item) => (
+            ) : (
+              recentSubmissions.map((item) => (
                 <TableRow key={item.id} className="hover:bg-muted/40">
                   <TableCell className="px-4 py-3">
                     <div className="flex items-center gap-3">
@@ -357,10 +362,10 @@ async function OverviewDashboard() {
                     </div>
                   </TableCell>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        )}
+              ))
+            )}
+          </TableBody>
+        </Table>
       </section>
     </>
   );

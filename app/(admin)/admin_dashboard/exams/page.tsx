@@ -47,19 +47,6 @@ function buildExamSeries(dates: Date[]) {
   return months.map(({ month, exams: count }) => ({ month, exams: count }));
 }
 
-function proctoringSummary(exam: {
-  requireCamera: boolean;
-  autoSubmitOnLeave: boolean;
-  graceSeconds: number;
-  requireGazeCheck: boolean;
-}) {
-  const parts: string[] = [];
-  if (exam.requireCamera) parts.push("Camera");
-  if (exam.requireCamera && exam.requireGazeCheck) parts.push("Gaze");
-  if (exam.autoSubmitOnLeave) parts.push(`Auto-submit ${exam.graceSeconds}s`);
-  return parts.length > 0 ? parts.join(" · ") : "Off";
-}
-
 function formatDate(value: Date) {
   return new Intl.DateTimeFormat("en-US", {
     month: "short",
@@ -134,7 +121,6 @@ async function ExamsDashboard() {
       status: exam.status,
       createdAt: exam.createdAt.toISOString(),
       createdLabel: formatDate(exam.createdAt),
-      proctoring: proctoringSummary(exam),
       attempts: attemptCounts.get(exam.id) ?? 0,
       questionCount: totals.questionCount,
       totalPoints: totals.totalPoints,
