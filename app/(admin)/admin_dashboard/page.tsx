@@ -3,20 +3,13 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { format } from "date-fns";
 import { count, desc, eq, sum } from "drizzle-orm";
-import {
-  ArrowRight,
-  CircleCheck,
-  CircleDashed,
-  Plus,
-  Radio,
-} from "lucide-react";
+import { ArrowRight } from "lucide-react";
 
 import { db } from "@/db";
 import { withDbRetry } from "@/db/retry";
 import { examAttempts, exams, questions, users } from "@/db/schema";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -25,6 +18,14 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 
 import {
   ScoreDistributionChart,
@@ -74,33 +75,6 @@ function scoreBadgeClassName(percent: number | null) {
   if (percent >= 80) return "bg-success/10 text-success";
   if (percent >= 50) return "bg-warning/10 text-warning";
   return "bg-destructive/10 text-destructive";
-}
-
-type ExamStatus = "draft" | "live" | "completed";
-
-function statusBadgeClassName(status: ExamStatus) {
-  if (status === "live") return "bg-info/10 text-info";
-  if (status === "completed") return "bg-success/10 text-success";
-  return "bg-warning/10 text-warning";
-}
-
-const STATUS_META = {
-  live: { label: "Live", Icon: Radio },
-  completed: { label: "Completed", Icon: CircleCheck },
-  draft: { label: "Draft", Icon: CircleDashed },
-} as const;
-
-function StatusBadge({ status }: { status: ExamStatus }) {
-  const { label, Icon } = STATUS_META[status];
-  return (
-    <Badge
-      variant="secondary"
-      className={`h-6 gap-1.5 px-2.5 font-semibold ${statusBadgeClassName(status)}`}
-    >
-      <Icon data-icon="inline-start" />
-      {label}
-    </Badge>
-  );
 }
 
 async function OverviewDashboard() {
@@ -162,7 +136,7 @@ async function OverviewDashboard() {
       .innerJoin(exams, eq(exams.id, examAttempts.examId))
       .where(eq(examAttempts.status, "submitted"))
       .orderBy(desc(examAttempts.submittedAt))
-      .limit(5),
+      .limit(10),
   );
 
   const now = new Date();
@@ -183,18 +157,10 @@ async function OverviewDashboard() {
   const pointsByExam = new Map(
     questionTotals.map((row) => [row.examId, Number(row.points ?? 0)]),
   );
-  const questionCountByExam = new Map(
-    questionTotals.map((row) => [row.examId, Number(row.total)]),
-  );
   const totalQuestions = questionTotals.reduce(
     (sumTotal, row) => sumTotal + Number(row.total),
     0,
   );
-
-  const attemptCounts = new Map<string, number>();
-  for (const row of attemptRows) {
-    attemptCounts.set(row.examId, (attemptCounts.get(row.examId) ?? 0) + 1);
-  }
 
   function percentFor(examId: string, score: number | null) {
     if (score === null) return null;
@@ -312,129 +278,90 @@ async function OverviewDashboard() {
         </Card>
       </section>
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <section
-          aria-labelledby="submissions-heading"
-          className="bg-card border-border overflow-hidden rounded-xl border"
-        >
-          <div className="border-border flex items-center justify-between border-b px-5 py-4">
-            <h2 id="submissions-heading" className="text-sm font-semibold">
-              Recent submissions
-            </h2>
-            <Link
-              href="/admin_dashboard/results"
-              className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-xs font-medium"
-            >
-              View all
-              <ArrowRight className="size-3.5" />
-            </Link>
-          </div>
-          {recentSubmissionRows.length === 0 ? (
-            <p className="text-muted-foreground px-5 py-10 text-center text-sm">
-              No submissions yet. Results will appear here once students submit
-              an exam.
-            </p>
-          ) : (
-            <ul className="divide-border divide-y">
+      <section
+        aria-labelledby="submissions-heading"
+        className="bg-card border-border overflow-hidden rounded-xl border"
+      >
+        <div className="border-border flex items-center justify-between border-b px-5 py-4">
+          <h2 id="submissions-heading" className="text-sm font-semibold">
+            Recent submissions
+          </h2>
+          <Link
+            href="/admin_dashboard/results"
+            className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-xs font-medium"
+          >
+            View all
+            <ArrowRight className="size-3.5" />
+          </Link>
+        </div>
+        {recentSubmissions.length === 0 ? (
+          <p className="text-muted-foreground px-5 py-10 text-center text-sm">
+            No submissions yet. Results will appear here once students submit
+            an exam.
+          </p>
+        ) : (
+          <Table>
+            <TableHeader className="bg-muted [&_tr]:border-b">
+              <TableRow className="hover:bg-transparent">
+                <TableHead className="px-4 text-[13px] font-semibold">
+                  Student
+                </TableHead>
+                <TableHead className="px-4 text-[13px] font-semibold">
+                  Exam
+                </TableHead>
+                <TableHead className="px-4 text-[13px] font-semibold">
+                  Date
+                </TableHead>
+                <TableHead className="px-4 text-[13px] font-semibold">
+                  Score
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {recentSubmissions.map((item) => (
-                <li
-                  key={item.id}
-                  className="flex items-center gap-3 px-5 py-3"
-                >
-                  <Avatar size="sm" className="shrink-0">
-                    <AvatarFallback>
-                      {getInitials(item.studentName)}
-                    </AvatarFallback>
-                  </Avatar>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium">
-                      {item.studentName}
-                    </p>
-                    <p className="text-muted-foreground truncate text-xs">
-                      {item.examTitle} · {item.dateLabel}
-                    </p>
-                  </div>
-                  <span className="flex shrink-0 items-center gap-2 tabular-nums">
-                    <span className="text-sm font-medium">
-                      {item.score}
-                      <span className="text-muted-foreground">
-                        /{item.totalPoints}
+                <TableRow key={item.id} className="hover:bg-muted/40">
+                  <TableCell className="px-4 py-3">
+                    <div className="flex items-center gap-3">
+                      <Avatar size="sm">
+                        <AvatarFallback>
+                          {getInitials(item.studentName)}
+                        </AvatarFallback>
+                      </Avatar>
+                      <span className="max-w-[200px] truncate font-medium">
+                        {item.studentName}
                       </span>
+                    </div>
+                  </TableCell>
+                  <TableCell className="px-4 py-3">
+                    <span className="block max-w-[260px] truncate">
+                      {item.examTitle}
                     </span>
-                    <Badge
-                      variant="secondary"
-                      className={`h-6 px-2 font-semibold ${scoreBadgeClassName(item.percent)}`}
-                    >
-                      {item.percent === null ? "—" : `${item.percent}%`}
-                    </Badge>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-
-        <section
-          aria-labelledby="exams-heading"
-          className="bg-card border-border overflow-hidden rounded-xl border"
-        >
-          <div className="border-border flex items-center justify-between border-b px-5 py-4">
-            <h2 id="exams-heading" className="text-sm font-semibold">
-              Recent exams
-            </h2>
-            <Link
-              href="/admin_dashboard/exams"
-              className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-xs font-medium"
-            >
-              View all
-              <ArrowRight className="size-3.5" />
-            </Link>
-          </div>
-          {examRows.length === 0 ? (
-            <div className="flex flex-col items-start gap-3 px-5 py-8">
-              <p className="text-muted-foreground text-sm">
-                No exams yet. Create your first exam to get started.
-              </p>
-              <Button asChild size="sm">
-                <Link href="/admin_dashboard/exams/new">
-                  <Plus className="size-4" />
-                  Create exam
-                </Link>
-              </Button>
-            </div>
-          ) : (
-            <ul className="divide-border divide-y">
-              {examRows.slice(0, 5).map((exam) => {
-                const attempts = attemptCounts.get(exam.id) ?? 0;
-                const questionCount = questionCountByExam.get(exam.id) ?? 0;
-                return (
-                  <li
-                    key={exam.id}
-                    className="flex items-center justify-between gap-3 px-5 py-3"
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-medium">
-                        {exam.title}
-                      </p>
-                      <p className="text-muted-foreground truncate text-xs tabular-nums">
-                        {exam.subject} · {attempts} attempt
-                        {attempts === 1 ? "" : "s"} · {questionCount} question
-                        {questionCount === 1 ? "" : "s"}
-                      </p>
-                    </div>
-                    <div className="flex shrink-0 flex-col items-end gap-1">
-                      <StatusBadge status={exam.status} />
-                      <span className="text-muted-foreground text-xs tabular-nums">
-                        {format(exam.createdAt, "MMM d, yyyy")}
+                  </TableCell>
+                  <TableCell className="text-muted-foreground px-4 py-3 whitespace-nowrap tabular-nums">
+                    {item.dateLabel}
+                  </TableCell>
+                  <TableCell className="px-4 py-3">
+                    <div className="flex items-center gap-2 tabular-nums">
+                      <span className="font-medium">
+                        {item.score}
+                        <span className="text-muted-foreground">
+                          /{item.totalPoints}
+                        </span>
                       </span>
+                      <Badge
+                        variant="secondary"
+                        className={`h-6 px-2 font-semibold ${scoreBadgeClassName(item.percent)}`}
+                      >
+                        {item.percent === null ? "—" : `${item.percent}%`}
+                      </Badge>
                     </div>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </section>
-      </div>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+      </section>
     </>
   );
 }
@@ -447,10 +374,7 @@ function OverviewSkeleton() {
         <Skeleton className="h-72 w-full rounded-xl" />
         <Skeleton className="h-72 w-full rounded-xl" />
       </div>
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Skeleton className="h-56 w-full rounded-xl" />
-        <Skeleton className="h-56 w-full rounded-xl" />
-      </div>
+      <Skeleton className="h-80 w-full rounded-xl" />
     </div>
   );
 }
@@ -458,19 +382,11 @@ function OverviewSkeleton() {
 export default function DashboardPage() {
   return (
     <div className="flex flex-1 flex-col gap-6 p-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="flex flex-col gap-1">
-          <h1 className="text-2xl font-semibold tracking-tight">Overview</h1>
-          <p className="text-muted-foreground text-sm">
-            A snapshot of exams, students and results across your workspace.
-          </p>
-        </div>
-        <Button asChild>
-          <Link href="/admin_dashboard/exams/new">
-            <Plus className="size-4" />
-            Create exam
-          </Link>
-        </Button>
+      <div className="flex flex-col gap-1">
+        <h1 className="text-2xl font-semibold tracking-tight">Overview</h1>
+        <p className="text-muted-foreground text-sm">
+          A snapshot of exams, students and results across your workspace.
+        </p>
       </div>
 
       <Suspense fallback={<OverviewSkeleton />}>
