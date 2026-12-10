@@ -40,6 +40,8 @@ const CLIPS: Record<string, string> = {
   "warning-2": "Do not look away. Warning two of three.",
   "warning-3": "Do not look away. Final warning.",
   "countdown-intro": "Do not look away.",
+  "return-intro":
+    "Warning! Return to the exam now. Your exam will be submitted when the countdown ends.",
 };
 
 for (let value = 1; value <= 60; value += 1) {

@@ -20,6 +20,7 @@ export function QuestionNavigatorSheet({
   open,
   onOpenChange,
   disabled,
+  size = "sm",
 }: {
   answered: boolean[];
   currentIndex: number;
@@ -27,6 +28,7 @@ export function QuestionNavigatorSheet({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   disabled?: boolean;
+  size?: "sm" | "default";
 }) {
   const total = answered.length;
   const answeredCount = answered.filter(Boolean).length;
@@ -34,7 +36,7 @@ export function QuestionNavigatorSheet({
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetTrigger asChild>
-        <Button type="button" variant="outline" size="sm" disabled={disabled}>
+        <Button type="button" variant="outline" size={size} disabled={disabled}>
           <LayoutGrid data-icon="inline-start" />
           Questions
           <span className="text-muted-foreground tabular-nums">

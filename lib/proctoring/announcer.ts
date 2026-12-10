@@ -40,6 +40,11 @@ export class ProctoringAnnouncer {
     return this.blocked;
   }
 
+  /** True once a user gesture has started the AudioContext successfully. */
+  get isUnlocked() {
+    return this.unlocked;
+  }
+
   /** Must be called from a user gesture. Safe to call repeatedly. */
   async unlock(): Promise<boolean> {
     if (this.destroyed || typeof window === "undefined") return false;

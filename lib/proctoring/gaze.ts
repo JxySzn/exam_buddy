@@ -19,6 +19,16 @@ export type GazeMetrics = {
   yaw: number;
   /** Head pitch in radians. */
   pitch: number;
+  /**
+   * Head-turn proxy derived from the nose tip relative to the eye midpoint,
+   * normalised by inter-eye distance. ~0 when facing the camera. Null when
+   * the nose landmark is unavailable. Unlike the iris metrics, this catches
+   * a natural look-away where head and eyes turn together (the iris stays
+   * centred in the eye opening in that case).
+   */
+  yawProxy: number | null;
+  /** Same idea vertically (looking down/up moves the nose tip off-axis). */
+  pitchProxy: number | null;
 };
 
 type FaceLandmarks = {
@@ -60,6 +70,14 @@ const VERTICAL_MAX = 0.76;
 /** How far the head may turn from the calibrated pose, in radians. */
 const YAW_DELTA = 0.35;
 const PITCH_DELTA = 0.3;
+/**
+ * How far the nose-proxy may drift from the calibrated pose, in units of
+ * inter-eye distance. A ~25° head turn shifts the protruding nose tip by
+ * roughly 0.15–0.2 inter-eye units; landmark jitter after smoothing is
+ * ~0.03, so these sit safely above noise while catching real turns.
+ */
+const YAW_PROXY_DELTA = 0.16;
+const PITCH_PROXY_DELTA = 0.2;
 /** A gross head turn counts even if the baseline was captured slightly off. */
 const YAW_ABSOLUTE = 0.6;
 /** Below this eye-open ratio the student is blinking, not looking away. */
@@ -129,7 +147,13 @@ function eyeMetrics(
     return null;
   }
 
-  return { horizontal, vertical, eyeOpen };
+  return {
+    horizontal,
+    vertical,
+    eyeOpen,
+    cx: (contour.minX + contour.maxX) / 2,
+    cy: (contour.minY + contour.maxY) / 2,
+  };
 }
 
 /**
@@ -144,13 +168,36 @@ export function computeGazeMetrics(face: FaceLandmarks): GazeMetrics | null {
   const yaw = face.rotation?.angle?.yaw;
   const pitch = face.rotation?.angle?.pitch;
 
+  // Head-pose proxy: nose tip offset from the eye midpoint. Independent of
+  // whether Human populates rotation.angle for this frame.
+  const nose = centre(face.annotations?.["noseTip"] ?? []);
+  const midEyeX = (left.cx + right.cx) / 2;
+  const midEyeY = (left.cy + right.cy) / 2;
+  const interEye = Math.hypot(right.cx - left.cx, right.cy - left.cy);
+  const proxies =
+    nose && Number.isFinite(interEye) && interEye > 0
+      ? {
+          yawProxy: (nose.x - midEyeX) / interEye,
+          pitchProxy: (nose.y - midEyeY) / interEye,
+        }
+      : { yawProxy: null, pitchProxy: null };
+
   return {
     horizontal: (left.horizontal + right.horizontal) / 2,
     vertical: (left.vertical + right.vertical) / 2,
     eyeOpen: (left.eyeOpen + right.eyeOpen) / 2,
     yaw: Number.isFinite(yaw) ? (yaw as number) : 0,
     pitch: Number.isFinite(pitch) ? (pitch as number) : 0,
+    ...proxies,
   };
+}
+
+function averageNullable(values: (number | null)[]): number | null {
+  const present = values.filter(
+    (value): value is number => value !== null && Number.isFinite(value),
+  );
+  if (present.length === 0) return null;
+  return present.reduce((sum, value) => sum + value, 0) / present.length;
 }
 
 function averageMetrics(samples: GazeMetrics[]): GazeMetrics {
@@ -171,6 +218,8 @@ function averageMetrics(samples: GazeMetrics[]): GazeMetrics {
     eyeOpen: total.eyeOpen / count,
     yaw: total.yaw / count,
     pitch: total.pitch / count,
+    yawProxy: averageNullable(samples.map((sample) => sample.yawProxy)),
+    pitchProxy: averageNullable(samples.map((sample) => sample.pitchProxy)),
   };
 }
 
@@ -183,12 +232,20 @@ function median(values: number[]) {
 }
 
 function medianMetrics(samples: GazeMetrics[]): GazeMetrics {
+  const medianNullable = (values: (number | null)[]) => {
+    const present = values.filter(
+      (value): value is number => value !== null && Number.isFinite(value),
+    );
+    return present.length > 0 ? median(present) : null;
+  };
   return {
     horizontal: median(samples.map((sample) => sample.horizontal)),
     vertical: median(samples.map((sample) => sample.vertical)),
     eyeOpen: median(samples.map((sample) => sample.eyeOpen)),
     yaw: median(samples.map((sample) => sample.yaw)),
     pitch: median(samples.map((sample) => sample.pitch)),
+    yawProxy: medianNullable(samples.map((sample) => sample.yawProxy)),
+    pitchProxy: medianNullable(samples.map((sample) => sample.pitchProxy)),
   };
 }
 
@@ -214,6 +271,11 @@ export class GazeTracker {
     return this.baseline !== null;
   }
 
+  /** Calibration frames collected so far (0..CALIBRATION_SAMPLES). */
+  get calibrationCount() {
+    return this.baseline ? CALIBRATION_SAMPLES : this.calibration.length;
+  }
+
   reset() {
     this.calibration = [];
     this.baseline = null;
@@ -222,23 +284,46 @@ export class GazeTracker {
 
   push(metrics: GazeMetrics): GazeVerdict {
     if (!this.baseline) {
+      // A gross head turn during calibration would poison the baseline:
+      // discard what we have and start counting again once facing forward.
+      const grossTurn =
+        Math.abs(metrics.yaw) > YAW_ABSOLUTE ||
+        (metrics.yawProxy !== null && Math.abs(metrics.yawProxy) > 0.45);
+      if (grossTurn) {
+        this.calibration = [];
+        return { calibrated: false, lookingAway: false, ignored: false };
+      }
       this.calibration.push(metrics);
       if (this.calibration.length >= CALIBRATION_SAMPLES) {
         this.baseline = medianMetrics(this.calibration);
         this.recent = [];
       }
-      return { calibrated: false, lookingAway: false, ignored: false };
+      return {
+        calibrated: this.baseline !== null,
+        lookingAway: false,
+        ignored: false,
+      };
     }
 
     this.recent.push(metrics);
     if (this.recent.length > SMOOTHING_WINDOW) this.recent.shift();
     const smooth = averageMetrics(this.recent);
 
-    if (smooth.eyeOpen < EYE_OPEN_MIN) {
+    // Judge blinks on the raw latest frame: smoothing would dilute a short
+    // blink above the threshold and misreport it as a gaze verdict.
+    if (metrics.eyeOpen < EYE_OPEN_MIN || smooth.eyeOpen < EYE_OPEN_MIN) {
       return { calibrated: true, lookingAway: false, ignored: true };
     }
 
     const base = this.baseline;
+    const yawProxyAway =
+      smooth.yawProxy !== null &&
+      base.yawProxy !== null &&
+      Math.abs(smooth.yawProxy - base.yawProxy) > YAW_PROXY_DELTA;
+    const pitchProxyAway =
+      smooth.pitchProxy !== null &&
+      base.pitchProxy !== null &&
+      Math.abs(smooth.pitchProxy - base.pitchProxy) > PITCH_PROXY_DELTA;
     const lookingAway =
       smooth.horizontal < HORIZONTAL_MIN ||
       smooth.horizontal > HORIZONTAL_MAX ||
@@ -246,7 +331,9 @@ export class GazeTracker {
       smooth.vertical > VERTICAL_MAX ||
       Math.abs(smooth.yaw - base.yaw) > YAW_DELTA ||
       Math.abs(smooth.pitch - base.pitch) > PITCH_DELTA ||
-      Math.abs(smooth.yaw) > YAW_ABSOLUTE;
+      Math.abs(smooth.yaw) > YAW_ABSOLUTE ||
+      yawProxyAway ||
+      pitchProxyAway;
 
     return { calibrated: true, lookingAway, ignored: false };
   }

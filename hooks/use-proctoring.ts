@@ -15,6 +15,7 @@ import {
 } from "@/lib/proctoring/announcer";
 import {
   AWAY_CONFIRM_MS,
+  CALIBRATION_SAMPLES,
   GazeTracker,
   WARNING_STRIKES,
   computeGazeMetrics,
@@ -43,6 +44,8 @@ export type ProctoringStatus = {
   facePresent: boolean;
   /** True once the gaze baseline has been captured. */
   gazeReady: boolean;
+  /** 0..1 calibration progress while the baseline is being captured. */
+  calibrationProgress: number;
   /** True when the eyes/head are currently off-centre. */
   lookingAway: boolean;
   /** Look-away episodes counted for this attempt (persisted server-side). */
@@ -55,6 +58,8 @@ export type ProctoringStatus = {
   lastViolation: SubmitReason | null;
   /** The browser blocked audio; the UI should ask for a click. */
   soundBlocked: boolean;
+  /** True after a user gesture successfully unlocked the AudioContext. */
+  soundUnlocked: boolean;
 };
 
 type UseProctoringOptions = {
@@ -140,6 +145,7 @@ export function useProctoring({
     cameraError: null,
     facePresent: false,
     gazeReady: false,
+    calibrationProgress: 0,
     lookingAway: false,
     gazeStrikes: initialGazeStrikes,
     phase: "idle",
@@ -147,6 +153,7 @@ export function useProctoring({
     graceRemaining: null,
     lastViolation: null,
     soundBlocked: false,
+    soundUnlocked: false,
   });
 
   const streamRef = useRef<MediaStream | null>(null);
@@ -181,11 +188,13 @@ export function useProctoring({
   }, []);
 
   const syncSoundBlocked = useCallback(() => {
-    const blocked = getAnnouncer().soundBlocked;
+    const announcer = getAnnouncer();
+    const blocked = announcer.soundBlocked;
+    const unlocked = announcer.isUnlocked;
     setStatus((current) =>
-      current.soundBlocked === blocked
+      current.soundBlocked === blocked && current.soundUnlocked === unlocked
         ? current
-        : { ...current, soundBlocked: blocked },
+        : { ...current, soundBlocked: blocked, soundUnlocked: unlocked },
     );
   }, [getAnnouncer]);
 
@@ -213,6 +222,7 @@ export function useProctoring({
   const cancelGrace = useCallback(() => {
     clearGrace();
     graceReasonRef.current = null;
+    announcerRef.current?.stopAll();
     setStatus((current) =>
       current.graceRemaining === null
         ? current
@@ -249,6 +259,25 @@ export function useProctoring({
         graceRemaining: remaining,
       }));
 
+      // Voice + siren: tell the student to come back and count down aloud.
+      // Stops via cancelGrace (return) or the timeout below (submit).
+      const announcer = getAnnouncer();
+      announcer.startSiren();
+      window.setTimeout(syncSoundBlocked, 500);
+      void (async () => {
+        await announcer.play("return-intro");
+        syncSoundBlocked();
+        if (graceReasonRef.current !== reason || submittedRef.current) return;
+        let spoken = graceSeconds;
+        while (spoken >= 1) {
+          if (graceReasonRef.current !== reason || submittedRef.current)
+            return;
+          void announcer.play(numberClip(spoken));
+          await wait(1000);
+          spoken -= 1;
+        }
+      })();
+
       countdownTimerRef.current = window.setInterval(() => {
         remaining = Math.max(0, remaining - 1);
         setStatus((current) => ({ ...current, graceRemaining: remaining }));
@@ -257,6 +286,7 @@ export function useProctoring({
       graceTimeoutRef.current = window.setTimeout(
         () => {
           clearGrace();
+          announcerRef.current?.stopAll();
           if (submittedRef.current) return;
           submittedRef.current = true;
           graceReasonRef.current = null;
@@ -266,7 +296,7 @@ export function useProctoring({
         Math.max(1, graceSeconds) * 1000,
       );
     },
-    [clearGrace, endGazeEpisode, graceSeconds],
+    [clearGrace, endGazeEpisode, getAnnouncer, graceSeconds, syncSoundBlocked],
   );
 
   const startGazeEpisode = useCallback(() => {
@@ -306,6 +336,7 @@ export function useProctoring({
           }));
 
           await announcer.play(`warning-${strikes}`);
+          syncSoundBlocked();
           if (token !== episodeTokenRef.current || submittedRef.current) return;
 
           // Still looking away? Escalate instead of waiting forever.
@@ -325,6 +356,7 @@ export function useProctoring({
         }));
 
         await announcer.play("countdown-intro");
+        syncSoundBlocked();
         if (token !== episodeTokenRef.current || submittedRef.current) return;
 
         for (
@@ -470,13 +502,18 @@ export function useProctoring({
             );
 
             if (!present) {
-              awaySinceRef.current = null;
               if (lookingAwayRef.current) {
                 lookingAwayRef.current = false;
                 setStatus((current) => ({ ...current, lookingAway: false }));
               }
-              endGazeEpisode();
-              if (!graceReasonRef.current) triggerLeave("face_lost");
+              // Mid-episode, a lost face is still "away": keep the warning
+              // escalation running instead of silently cancelling it. Only
+              // when no episode is active does face loss go through the
+              // leave countdown.
+              if (!episodeRef.current) {
+                awaySinceRef.current = null;
+                if (!graceReasonRef.current) triggerLeave("face_lost");
+              }
               return;
             }
 
@@ -492,7 +529,21 @@ export function useProctoring({
 
             if (verdict.calibrated && !gazeReadyRef.current) {
               gazeReadyRef.current = true;
-              setStatus((current) => ({ ...current, gazeReady: true }));
+              setStatus((current) => ({
+                ...current,
+                gazeReady: true,
+                calibrationProgress: 1,
+              }));
+            } else if (!verdict.calibrated) {
+              const progress = Math.min(
+                1,
+                tracker.calibrationCount / CALIBRATION_SAMPLES,
+              );
+              setStatus((current) =>
+                current.calibrationProgress === progress
+                  ? current
+                  : { ...current, calibrationProgress: progress },
+              );
             }
 
             if (!verdict.calibrated || verdict.ignored) return;
@@ -557,6 +608,7 @@ export function useProctoring({
         cameraReady: false,
         facePresent: false,
         gazeReady: false,
+        calibrationProgress: 0,
         lookingAway: false,
       }));
     };
@@ -646,9 +698,42 @@ export function useProctoring({
         ? current
         : { ...current, soundBlocked: !unlocked },
     );
-  }, [getAnnouncer]);
+    syncSoundBlocked();
+  }, [getAnnouncer, syncSoundBlocked]);
 
-  return { ...status, enableSound };
+  /**
+   * Preflight sound check: unlocks audio from the click, blips the siren and
+   * plays the test clip. Resolves true only if both paths actually sounded,
+   * so the UI can gate exam entry on audible alarms.
+   */
+  const testAlarm = useCallback(async () => {
+    const announcer = getAnnouncer();
+    const unlocked = await announcer.unlock();
+    syncSoundBlocked();
+    if (!unlocked) return false;
+    announcer.startSiren();
+    const played = await announcer.play("test-alarm");
+    announcer.stopSiren();
+    syncSoundBlocked();
+    return played;
+  }, [getAnnouncer, syncSoundBlocked]);
+
+  /** Discards the gaze baseline so calibration runs again from scratch. */
+  const recalibrate = useCallback(() => {
+    endGazeEpisode();
+    gazeTrackerRef.current?.reset();
+    gazeReadyRef.current = false;
+    awaySinceRef.current = null;
+    lookingAwayRef.current = false;
+    setStatus((current) => ({
+      ...current,
+      gazeReady: false,
+      calibrationProgress: 0,
+      lookingAway: false,
+    }));
+  }, [endGazeEpisode]);
+
+  return { ...status, enableSound, testAlarm, recalibrate };
 }
 
 export type ProctoringController = ReturnType<typeof useProctoring>;
