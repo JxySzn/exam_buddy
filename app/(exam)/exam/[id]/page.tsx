@@ -1,7 +1,6 @@
 import { Suspense, type ReactNode } from "react";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { BookOpen, Clock, Eye, ListChecks, ShieldAlert } from "lucide-react";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { db } from "@/db";
@@ -112,13 +111,6 @@ async function ExamContent({ params }: { params: Promise<{ id: string }> }) {
               instructor opens it.
             </CardDescription>
           </CardHeader>
-          {user ? (
-            <CardContent>
-              <Button asChild variant="outline">
-                <Link href="/student_dashboard">Back to dashboard</Link>
-              </Button>
-            </CardContent>
-          ) : null}
         </Card>
       </CenteredCard>
     );
@@ -276,9 +268,6 @@ async function ExamContent({ params }: { params: Promise<{ id: string }> }) {
                 ? "This attempt was submitted automatically by proctoring."
                 : "This attempt was submitted normally."}
             </p>
-            <Button asChild variant="outline">
-              <Link href="/student_dashboard">Back to dashboard</Link>
-            </Button>
           </CardContent>
         </Card>
       </CenteredCard>

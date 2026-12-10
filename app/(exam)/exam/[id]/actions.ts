@@ -119,7 +119,8 @@ export async function startExamAction(examId: string) {
     redirect("/signin");
   }
   if (!UUID_RE.test(examId)) {
-    redirect("/student_dashboard");
+    // No student dashboard to fall back to; the exam page 404s cleanly.
+    redirect(`/exam/${examId}`);
   }
 
   const [exam] = await db
@@ -129,7 +130,8 @@ export async function startExamAction(examId: string) {
     .limit(1);
 
   if (!exam || exam.status !== "live") {
-    redirect("/student_dashboard");
+    // Renders the "This exam is not open" card on the exam page.
+    redirect(`/exam/${examId}`);
   }
 
   await getOrOpenAttempt({

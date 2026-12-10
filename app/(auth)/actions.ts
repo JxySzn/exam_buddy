@@ -26,6 +26,12 @@ function getSafeNextPath(next: FormDataEntryValue | null) {
     return null;
   }
 
+  // The student dashboard route was deleted; stale ?next= bookmarks to it
+  // must fall back to the role home instead of landing on a 404.
+  if (next === "/student_dashboard" || next.startsWith("/student_dashboard/")) {
+    return null;
+  }
+
   return next;
 }
 

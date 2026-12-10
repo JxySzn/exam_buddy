@@ -2,12 +2,17 @@ export type AppRole = "admin" | "student";
 
 const roleAreas: Record<AppRole, string[]> = {
   admin: ["/admin_dashboard", "/users"],
-  student: ["/student_dashboard"],
+  // Students have no dashboard area: they only enter exams via /exam/[id]
+  // links. An empty area keeps isPathAllowedForRole from treating any
+  // admin path as allowed for them.
+  student: [],
 };
 
 const roleHomePaths: Record<AppRole, string> = {
   admin: "/admin_dashboard",
-  student: "/student_dashboard",
+  // No student dashboard exists. Students land on the sign-in page; the
+  // proxy special-cases them so this does not redirect-loop (proxy.ts).
+  student: "/signin",
 };
 
 export const protectedPaths = Object.values(roleAreas).flat();

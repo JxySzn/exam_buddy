@@ -33,7 +33,10 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(signInUrl);
   }
 
-  if (isAuthPath(pathname) && session?.sub) {
+  // Students have no home area (getHomePath("student") is "/signin"), so
+  // bouncing them away from auth pages would loop. Only admins are
+  // redirected away from /signin and /signup.
+  if (isAuthPath(pathname) && session?.sub && session.role === "admin") {
     return redirectForRole(session.role, request);
   }
 

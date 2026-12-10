@@ -189,7 +189,6 @@ export async function createExamAction(
   }
 
   revalidatePath("/admin_dashboard/exams");
-  revalidatePath("/student_dashboard");
   redirect("/admin_dashboard/exams");
 }
 
@@ -284,13 +283,13 @@ export async function updateExamAction(
       }
       await examUpdate;
     }
-  } catch {
+  } catch (error) {
+    console.error(`updateExamAction: failed to save exam ${examId}`, error);
     return { error: "Could not save the exam. Please try again." };
   }
 
   revalidatePath("/admin_dashboard/exams");
   revalidatePath(`/admin_dashboard/exams/${examId}/edit`);
-  revalidatePath("/student_dashboard");
   redirect("/admin_dashboard/exams");
 }
 
@@ -314,7 +313,6 @@ export async function deleteExamAction(examId: string): Promise<ActionResult> {
   await db.delete(exams).where(eq(exams.id, examId));
 
   revalidatePath("/admin_dashboard/exams");
-  revalidatePath("/student_dashboard");
   return { ok: true };
 }
 
@@ -348,7 +346,6 @@ export async function deleteExamsAction(
   );
 
   revalidatePath("/admin_dashboard/exams");
-  revalidatePath("/student_dashboard");
   return { ok: true, deleted: targets.length };
 }
 

@@ -64,13 +64,3 @@ export async function requireAdmin(): Promise<SafeUser> {
   }
   return user;
 }
-
-export async function requireStudent(): Promise<SafeUser> {
-  "use cache: private";
-
-  const user = await getCurrentUser();
-  if (user.role !== "student") {
-    redirect(getHomePath(user.role));
-  }
-  return user;
-}
