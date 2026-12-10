@@ -21,7 +21,6 @@ const routeCrumbs: Record<string, Crumb[]> = {
   ],
   "/admin_dashboard/users": [{ label: "Users" }],
   "/admin_dashboard/results": [{ label: "Results" }],
-  "/admin_dashboard/questions": [{ label: "Questions" }],
   "/users": [{ label: "Users" }],
 };
 

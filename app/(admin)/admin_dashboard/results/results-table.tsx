@@ -1,0 +1,416 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+  MoreHorizontal,
+  Search,
+  X,
+} from "lucide-react";
+
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+} from "@/components/ui/input-group";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+
+export type AdminResultRow = {
+  id: string;
+  studentName: string;
+  studentEmail: string;
+  examId: string;
+  examTitle: string;
+  submittedAt: string;
+  dateLabel: string;
+  score: number;
+  totalPoints: number;
+  percent: number | null;
+};
+
+export type ResultExamOption = {
+  id: string;
+  title: string;
+};
+
+type SortKey = "name" | "email" | "exam" | "date" | "score";
+type SortDirection = "asc" | "desc";
+
+type SortState = {
+  key: SortKey;
+  direction: SortDirection;
+};
+
+function getInitials(name: string) {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "?";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
+function scoreBadgeClassName(percent: number | null) {
+  if (percent === null) return "bg-muted text-muted-foreground";
+  if (percent >= 80) return "bg-success/10 text-success";
+  if (percent >= 50) return "bg-warning/10 text-warning";
+  return "bg-destructive/10 text-destructive";
+}
+
+function SortableHead({
+  label,
+  sortKey,
+  sort,
+  onSort,
+  className,
+}: {
+  label: string;
+  sortKey: SortKey;
+  sort: SortState;
+  onSort: (key: SortKey) => void;
+  className?: string;
+}) {
+  const active = sort.key === sortKey;
+  const Icon = !active
+    ? ArrowUpDown
+    : sort.direction === "asc"
+      ? ArrowUp
+      : ArrowDown;
+
+  return (
+    <TableHead
+      className={className}
+      aria-sort={
+        active ? (sort.direction === "asc" ? "ascending" : "descending") : "none"
+      }
+    >
+      <button
+        type="button"
+        onClick={() => onSort(sortKey)}
+        className="text-foreground hover:text-foreground/80 focus-visible:ring-ring/50 -mx-1 inline-flex items-center gap-1.5 rounded-md px-1 py-0.5 text-[13px] font-semibold transition-colors focus-visible:ring-2 focus-visible:outline-none"
+      >
+        {label}
+        <Icon
+          className={
+            active
+              ? "text-foreground size-3.5"
+              : "text-muted-foreground/60 size-3.5"
+          }
+        />
+      </button>
+    </TableHead>
+  );
+}
+
+export function ResultsTable({
+  rows,
+  exams,
+}: {
+  rows: AdminResultRow[];
+  exams: ResultExamOption[];
+}) {
+  const [query, setQuery] = useState("");
+  const [examFilter, setExamFilter] = useState("all");
+  const [sort, setSort] = useState<SortState>({
+    key: "date",
+    direction: "desc",
+  });
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const matching = rows.filter((row) => {
+      const matchesExam = examFilter === "all" || row.examId === examFilter;
+      const matchesQuery =
+        q.length === 0 ||
+        row.studentName.toLowerCase().includes(q) ||
+        row.studentEmail.toLowerCase().includes(q);
+      return matchesExam && matchesQuery;
+    });
+
+    const direction = sort.direction === "asc" ? 1 : -1;
+    return [...matching].sort((a, b) => {
+      switch (sort.key) {
+        case "name":
+          return (
+            a.studentName.localeCompare(b.studentName, undefined, {
+              sensitivity: "base",
+            }) * direction
+          );
+        case "email":
+          return a.studentEmail.localeCompare(b.studentEmail) * direction;
+        case "exam":
+          return (
+            a.examTitle.localeCompare(b.examTitle, undefined, {
+              sensitivity: "base",
+            }) * direction
+          );
+        case "score": {
+          const aPercent = a.percent ?? -1;
+          const bPercent = b.percent ?? -1;
+          return (aPercent - bPercent) * direction;
+        }
+        case "date":
+        default:
+          return (
+            (new Date(a.submittedAt).getTime() -
+              new Date(b.submittedAt).getTime()) *
+            direction
+          );
+      }
+    });
+  }, [rows, query, examFilter, sort]);
+
+  function toggleSort(key: SortKey) {
+    setSort((current) => {
+      if (current.key === key) {
+        return {
+          key,
+          direction: current.direction === "asc" ? "desc" : "asc",
+        };
+      }
+      return {
+        key,
+        direction: key === "name" || key === "email" || key === "exam" ? "asc" : "desc",
+      };
+    });
+  }
+
+  const selectedExam =
+    examFilter === "all" ? null : exams.find((exam) => exam.id === examFilter);
+
+  const description = selectedExam
+    ? `Showing ${filtered.length} result${filtered.length === 1 ? "" : "s"} for ${selectedExam.title}.`
+    : filtered.length === rows.length && query.trim().length === 0
+      ? rows.length === 1
+        ? "View the submitted attempt in this workspace."
+        : `View all ${rows.length} submitted attempts across your exams.`
+      : `Showing ${filtered.length} of ${rows.length} result${rows.length === 1 ? "" : "s"}.`;
+
+  if (rows.length === 0) {
+    return (
+      <div className="bg-card overflow-hidden rounded-xl border">
+        <Empty className="border-0 py-12">
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <Search />
+            </EmptyMedia>
+            <EmptyTitle>No results yet</EmptyTitle>
+            <EmptyDescription>
+              Results appear here once students submit an exam.
+            </EmptyDescription>
+          </EmptyHeader>
+        </Empty>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      {/* Label for the table, matching the exams list. */}
+      <div className="flex flex-col gap-1">
+        <h2 className="text-2xl font-bold tracking-tight">All results</h2>
+        <p className="text-muted-foreground text-sm">{description}</p>
+      </div>
+
+      {/* Toolbar: pick an exam, then narrow down by student. */}
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+        <Select value={examFilter} onValueChange={setExamFilter}>
+          <SelectTrigger
+            size="default"
+            className="h-10! w-full text-sm! sm:w-[240px]"
+            aria-label="Filter by exam"
+          >
+            <SelectValue placeholder="All exams" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All exams</SelectItem>
+            {exams.map((exam) => (
+              <SelectItem key={exam.id} value={exam.id}>
+                {exam.title}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        <InputGroup className="h-10 w-full sm:max-w-xs">
+          <InputGroupAddon>
+            <Search />
+          </InputGroupAddon>
+          <InputGroupInput
+            className="h-full"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Search by name or email..."
+            aria-label="Search results"
+          />
+          {query.length > 0 && (
+            <InputGroupAddon align="inline-end">
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                onClick={() => setQuery("")}
+                aria-label="Clear search"
+              >
+                <X />
+              </Button>
+            </InputGroupAddon>
+          )}
+        </InputGroup>
+      </div>
+
+      {/* Table in its own card, full-bleed like the exams list. */}
+      <div className="bg-card overflow-hidden rounded-xl border">
+        {filtered.length === 0 ? (
+          <Empty className="border-0 py-12">
+            <EmptyHeader>
+              <EmptyMedia variant="icon">
+                <Search />
+              </EmptyMedia>
+              <EmptyTitle>No results found</EmptyTitle>
+              <EmptyDescription>
+                No students have submitted this exam yet, or nothing matches
+                your search.
+              </EmptyDescription>
+            </EmptyHeader>
+          </Empty>
+        ) : (
+          <Table>
+            <TableHeader className="bg-muted [&_tr]:border-b">
+              <TableRow className="hover:bg-transparent">
+                <SortableHead
+                  label="Name"
+                  sortKey="name"
+                  sort={sort}
+                  onSort={toggleSort}
+                  className="px-4"
+                />
+                <SortableHead
+                  label="Email"
+                  sortKey="email"
+                  sort={sort}
+                  onSort={toggleSort}
+                  className="px-4"
+                />
+                <SortableHead
+                  label="Exam"
+                  sortKey="exam"
+                  sort={sort}
+                  onSort={toggleSort}
+                  className="px-4"
+                />
+                <SortableHead
+                  label="Date"
+                  sortKey="date"
+                  sort={sort}
+                  onSort={toggleSort}
+                  className="px-4"
+                />
+                <SortableHead
+                  label="Score"
+                  sortKey="score"
+                  sort={sort}
+                  onSort={toggleSort}
+                  className="px-4"
+                />
+                <TableHead className="w-12 px-4 text-right">
+                  <span className="sr-only">Actions</span>
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {filtered.map((row) => (
+                <TableRow key={row.id} className="hover:bg-muted/40">
+                  <TableCell className="px-4 py-3">
+                    <div className="flex items-center gap-3">
+                      <Avatar size="sm">
+                        <AvatarFallback>
+                          {getInitials(row.studentName)}
+                        </AvatarFallback>
+                      </Avatar>
+                      <span className="max-w-[200px] truncate font-medium">
+                        {row.studentName}
+                      </span>
+                    </div>
+                  </TableCell>
+                  <TableCell className="text-muted-foreground px-4 py-3">
+                    <span className="block max-w-[240px] truncate">
+                      {row.studentEmail}
+                    </span>
+                  </TableCell>
+                  <TableCell className="px-4 py-3">
+                    <span className="block max-w-[220px] truncate">
+                      {row.examTitle}
+                    </span>
+                  </TableCell>
+                  <TableCell className="text-muted-foreground px-4 py-3 tabular-nums">
+                    {row.dateLabel}
+                  </TableCell>
+                  <TableCell className="px-4 py-3">
+                    <div className="flex items-center gap-2 tabular-nums">
+                      <span className="font-medium">
+                        {row.score}
+                        <span className="text-muted-foreground">
+                          /{row.totalPoints}
+                        </span>
+                      </span>
+                      <Badge
+                        variant="secondary"
+                        className={`h-6 px-2 font-semibold ${scoreBadgeClassName(row.percent)}`}
+                      >
+                        {row.percent === null ? "—" : `${row.percent}%`}
+                      </Badge>
+                    </div>
+                  </TableCell>
+                  <TableCell className="px-4 py-3 text-right">
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button
+                          variant="ghost"
+                          size="icon-sm"
+                          aria-label={`Open actions for ${row.studentName}`}
+                        >
+                          <MoreHorizontal />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" className="w-44" />
+                    </DropdownMenu>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+      </div>
+    </div>
+  );
+}

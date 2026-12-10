@@ -4,6 +4,7 @@ import { asc, count, desc, eq, sum } from "drizzle-orm";
 import { Plus } from "lucide-react";
 
 import { db } from "@/db";
+import { withDbRetry } from "@/db/retry";
 import { examAttempts, exams, questions, users } from "@/db/schema";
 import { getAppOrigin } from "@/lib/app-url";
 import { Button } from "@/components/ui/button";
@@ -68,33 +69,36 @@ function formatDate(value: Date) {
 }
 
 async function ExamsDashboard() {
-  const rows = await db
-    .select()
-    .from(exams)
-    .orderBy(desc(exams.createdAt));
+  const rows = await withDbRetry(() =>
+    db.select().from(exams).orderBy(desc(exams.createdAt)),
+  );
 
-  const attemptRows = await db
-    .select({
-      examId: examAttempts.examId,
-      status: examAttempts.status,
-      autoSubmitted: examAttempts.autoSubmitted,
-      score: examAttempts.score,
-    })
-    .from(examAttempts);
+  const attemptRows = await withDbRetry(() =>
+    db
+      .select({
+        examId: examAttempts.examId,
+        status: examAttempts.status,
+        autoSubmitted: examAttempts.autoSubmitted,
+        score: examAttempts.score,
+      })
+      .from(examAttempts),
+  );
 
   const attemptCounts = new Map<string, number>();
   for (const row of attemptRows) {
     attemptCounts.set(row.examId, (attemptCounts.get(row.examId) ?? 0) + 1);
   }
 
-  const questionTotals = await db
-    .select({
-      examId: questions.examId,
-      total: count(),
-      points: sum(questions.points),
-    })
-    .from(questions)
-    .groupBy(questions.examId);
+  const questionTotals = await withDbRetry(() =>
+    db
+      .select({
+        examId: questions.examId,
+        total: count(),
+        points: sum(questions.points),
+      })
+      .from(questions)
+      .groupBy(questions.examId),
+  );
 
   const questionTotalsByExam = new Map(
     questionTotals.map((row) => [
@@ -103,11 +107,13 @@ async function ExamsDashboard() {
     ]),
   );
 
-  const students = await db
-    .select({ id: users.id, name: users.name, email: users.email })
-    .from(users)
-    .where(eq(users.role, "student"))
-    .orderBy(asc(users.name));
+  const students = await withDbRetry(() =>
+    db
+      .select({ id: users.id, name: users.name, email: users.email })
+      .from(users)
+      .where(eq(users.role, "student"))
+      .orderBy(asc(users.name)),
+  );
 
   const appOrigin = await getAppOrigin();
 

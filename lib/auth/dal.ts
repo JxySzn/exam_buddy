@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { cache } from "react";
 
 import { db } from "@/db";
+import { withDbRetry } from "@/db/retry";
 import { users } from "@/db/schema";
 import { getHomePath } from "./roles";
 import { getSession, type SessionPayload } from "./session";
@@ -34,16 +35,18 @@ export async function getCurrentUser(): Promise<SafeUser> {
     redirect("/signin");
   }
 
-  const [user] = await db
-    .select({
-      id: users.id,
-      name: users.name,
-      email: users.email,
-      role: users.role,
-    })
-    .from(users)
-    .where(eq(users.id, session.sub))
-    .limit(1);
+  const [user] = await withDbRetry(() =>
+    db
+      .select({
+        id: users.id,
+        name: users.name,
+        email: users.email,
+        role: users.role,
+      })
+      .from(users)
+      .where(eq(users.id, session.sub))
+      .limit(1),
+  );
 
   if (!user) {
     redirect("/signin");
