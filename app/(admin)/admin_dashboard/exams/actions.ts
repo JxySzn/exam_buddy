@@ -424,6 +424,35 @@ export async function sendExamInvitesAction(input: {
   );
 
   const origin = await getAppOrigin();
+
+  // Refuse to email students a localhost link from a production deploy:
+  // without APP_URL the origin falls back to the sending request's host,
+  // which here would stamp a dead http://localhost:3000/... link into
+  // every invite (and sending email can't be taken back).
+  if (process.env.NODE_ENV === "production") {
+    let hostname: string | null = null;
+    try {
+      hostname = new URL(origin).hostname;
+    } catch {
+      hostname = null;
+    }
+
+    if (
+      !hostname ||
+      hostname === "localhost" ||
+      hostname.endsWith(".localhost") ||
+      hostname === "127.0.0.1" ||
+      hostname === "::1" ||
+      hostname === "[::1]"
+    ) {
+      return {
+        ok: false,
+        error:
+          "APP_URL is not configured on the server. Set it to your live site URL (e.g. https://your-domain.com) so invite emails link to the real exam.",
+      };
+    }
+  }
+
   const resend = new Resend(apiKey);
   const from = process.env.RESEND_FROM_EMAIL || "support@exambuddy.app";
 
