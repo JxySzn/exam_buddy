@@ -7,24 +7,32 @@ const { db } = await import("../db");
 const { examAttempts, exams, questionOptions, questions, users } = await import(
   "../db/schema"
 );
-const { cttiExamQuestions, englishQuestions, mathQuestions } = await import(
-  "./data/ctti-exam-questions"
+const {
+  cttiExamQuestions,
+  selectedEnglishQuestions,
+  selectedMathQuestions,
+} = await import("./data/ctti-exam-questions");
+const { computerScienceQuestions } = await import(
+  "./data/ctti-computer-science-questions"
 );
 
 const EXAM_TITLE = "CTTI DISCOUNT EXAM";
-const EXAM_SUBJECT = "200 Level (Mathematics & English)";
+const EXAM_SUBJECT = "Math | English | Computer Science";
 const EXAM_DESCRIPTION =
-  "A 100-question second-year assessment covering 200-level Mathematics and English. Questions 1–50 are Mathematics and questions 51–100 are English, one point each.";
+  "A 100-question second-year assessment covering 200-level Mathematics, English and Computer Science. Questions 1-30 are Mathematics, questions 31-70 are English and questions 71-100 are Computer Science, one point each.";
 const replace = process.argv.includes("--replace");
 
 function validateBank() {
   const problems: string[] = [];
 
-  if (mathQuestions.length !== 50) {
-    problems.push(`Expected 50 Mathematics questions, found ${mathQuestions.length}.`);
+  if (selectedMathQuestions.length !== 30) {
+    problems.push(`Expected 30 Mathematics questions, found ${selectedMathQuestions.length}.`);
   }
-  if (englishQuestions.length !== 50) {
-    problems.push(`Expected 50 English questions, found ${englishQuestions.length}.`);
+  if (selectedEnglishQuestions.length !== 40) {
+    problems.push(`Expected 40 English questions, found ${selectedEnglishQuestions.length}.`);
+  }
+  if (computerScienceQuestions.length !== 30) {
+    problems.push(`Expected 30 Computer Science questions, found ${computerScienceQuestions.length}.`);
   }
   if (cttiExamQuestions.length !== 100) {
     problems.push(`Expected 100 questions in total, found ${cttiExamQuestions.length}.`);

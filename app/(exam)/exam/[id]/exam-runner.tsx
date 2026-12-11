@@ -811,9 +811,11 @@ export function ExamRunner({
                     <p className="text-muted-foreground mt-1.5 text-sm">
                       {gazeOk
                         ? "Calibrated — your neutral gaze is recorded."
-                        : proctoring.facePresent
-                          ? "Look at the screen and keep your head still."
-                          : "Centre your face in the camera frame."}
+                        : proctoring.gazeLandmarksMissing
+                          ? "Your face is detected, but eye landmarks are unavailable. Improve the lighting, remove glare, and centre your face."
+                          : proctoring.facePresent
+                            ? "Look at the screen and keep your head still."
+                            : "Centre your face in the camera frame."}
                     </p>
                     {proctoring.calibrationProgress > 0 || gazeOk ? (
                       <Button

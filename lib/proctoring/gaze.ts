@@ -6,7 +6,11 @@
  * unit-tested without a camera. No frames ever leave the browser.
  */
 
-export type GazePoint = { x: number; y: number };
+/**
+ * A Human landmark point: `[x, y, z?]`. Human never returns `{ x, y }`
+ * objects — annotations are `Point[]` tuples (see `@vladmandic/human` types).
+ */
+export type GazePoint = [number, number, number?];
 
 export type GazeMetrics = {
   /** 0 = left edge of the eye, 1 = right edge. Neutral is ~0.5. */
@@ -31,7 +35,7 @@ export type GazeMetrics = {
   pitchProxy: number | null;
 };
 
-type FaceLandmarks = {
+export type FaceLandmarks = {
   annotations?: Record<string, GazePoint[] | undefined> | null;
   rotation?: { angle?: { yaw?: number; pitch?: number } | null } | null;
 };
@@ -103,11 +107,11 @@ function bounds(points: GazePoint[]) {
   let minY = Infinity;
   let maxY = -Infinity;
   for (const point of points) {
-    if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) continue;
-    if (point.x < minX) minX = point.x;
-    if (point.x > maxX) maxX = point.x;
-    if (point.y < minY) minY = point.y;
-    if (point.y > maxY) maxY = point.y;
+    if (!Number.isFinite(point[0]) || !Number.isFinite(point[1])) continue;
+    if (point[0] < minX) minX = point[0];
+    if (point[0] > maxX) maxX = point[0];
+    if (point[1] < minY) minY = point[1];
+    if (point[1] > maxY) maxY = point[1];
   }
   if (!Number.isFinite(minX) || maxX <= minX || maxY <= minY) return null;
   return { minX, maxX, minY, maxY, width: maxX - minX, height: maxY - minY };
@@ -118,9 +122,9 @@ function centre(points: GazePoint[]) {
   let y = 0;
   let count = 0;
   for (const point of points) {
-    if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) continue;
-    x += point.x;
-    y += point.y;
+    if (!Number.isFinite(point[0]) || !Number.isFinite(point[1])) continue;
+    x += point[0];
+    y += point[1];
     count += 1;
   }
   return count > 0 ? { x: x / count, y: y / count } : null;

@@ -19,12 +19,11 @@ import {
   GazeTracker,
   WARNING_STRIKES,
   computeGazeMetrics,
+  type FaceLandmarks,
 } from "@/lib/proctoring/gaze";
 
-type HumanFace = {
-  annotations?: Record<string, { x: number; y: number }[] | undefined> | null;
-  rotation?: { angle?: { yaw?: number; pitch?: number } | null } | null;
-};
+/** Shape of one Human face result (landmarks are `[x, y, z?]` tuples). */
+type HumanFace = FaceLandmarks;
 
 type HumanInstance = {
   load: () => Promise<void>;
@@ -46,6 +45,11 @@ export type ProctoringStatus = {
   gazeReady: boolean;
   /** 0..1 calibration progress while the baseline is being captured. */
   calibrationProgress: number;
+  /**
+   * True when a face is detected but eye/iris landmarks are unavailable, so
+   * calibration cannot progress. Surfaced instead of silently freezing at 0%.
+   */
+  gazeLandmarksMissing: boolean;
   /** True when the eyes/head are currently off-centre. */
   lookingAway: boolean;
   /** Look-away episodes counted for this attempt (persisted server-side). */
@@ -146,6 +150,7 @@ export function useProctoring({
     facePresent: false,
     gazeReady: false,
     calibrationProgress: 0,
+    gazeLandmarksMissing: false,
     lookingAway: false,
     gazeStrikes: initialGazeStrikes,
     phase: "idle",
@@ -259,7 +264,9 @@ export function useProctoring({
         graceRemaining: remaining,
       }));
 
-      // Voice + siren: tell the student to come back and count down aloud.
+      // Voice + siren: play the warning intro first, then count down aloud.
+      // The countdown (UI ticks and the submit deadline) starts only when
+      // the spoken counting starts — not while the warning intro is playing.
       // Stops via cancelGrace (return) or the timeout below (submit).
       const announcer = getAnnouncer();
       announcer.startSiren();
@@ -268,6 +275,26 @@ export function useProctoring({
         await announcer.play("return-intro");
         syncSoundBlocked();
         if (graceReasonRef.current !== reason || submittedRef.current) return;
+
+        // Anchor ticking and the submit deadline to the first spoken number.
+        countdownTimerRef.current = window.setInterval(() => {
+          remaining = Math.max(0, remaining - 1);
+          setStatus((current) => ({ ...current, graceRemaining: remaining }));
+        }, 1000);
+
+        graceTimeoutRef.current = window.setTimeout(
+          () => {
+            clearGrace();
+            announcerRef.current?.stopAll();
+            if (submittedRef.current) return;
+            submittedRef.current = true;
+            graceReasonRef.current = null;
+            setStatus((current) => ({ ...current, graceRemaining: 0 }));
+            callbacksRef.current.onAutoSubmit(reason);
+          },
+          Math.max(1, graceSeconds) * 1000,
+        );
+
         let spoken = graceSeconds;
         while (spoken >= 1) {
           if (graceReasonRef.current !== reason || submittedRef.current)
@@ -277,24 +304,6 @@ export function useProctoring({
           spoken -= 1;
         }
       })();
-
-      countdownTimerRef.current = window.setInterval(() => {
-        remaining = Math.max(0, remaining - 1);
-        setStatus((current) => ({ ...current, graceRemaining: remaining }));
-      }, 1000);
-
-      graceTimeoutRef.current = window.setTimeout(
-        () => {
-          clearGrace();
-          announcerRef.current?.stopAll();
-          if (submittedRef.current) return;
-          submittedRef.current = true;
-          graceReasonRef.current = null;
-          setStatus((current) => ({ ...current, graceRemaining: 0 }));
-          callbacksRef.current.onAutoSubmit(reason);
-        },
-        Math.max(1, graceSeconds) * 1000,
-      );
     },
     [clearGrace, endGazeEpisode, getAnnouncer, graceSeconds, syncSoundBlocked],
   );
@@ -502,6 +511,11 @@ export function useProctoring({
             );
 
             if (!present) {
+              setStatus((current) =>
+                current.gazeLandmarksMissing
+                  ? { ...current, gazeLandmarksMissing: false }
+                  : current,
+              );
               if (lookingAwayRef.current) {
                 lookingAwayRef.current = false;
                 setStatus((current) => ({ ...current, lookingAway: false }));
@@ -523,7 +537,21 @@ export function useProctoring({
 
             const metrics = computeGazeMetrics(face);
             const tracker = gazeTrackerRef.current;
-            if (!metrics || !tracker) return;
+            if (!metrics || !tracker) {
+              // Face is present but eye/iris landmarks are unavailable:
+              // surface it instead of silently freezing calibration at 0%.
+              setStatus((current) =>
+                current.gazeLandmarksMissing
+                  ? current
+                  : { ...current, gazeLandmarksMissing: true },
+              );
+              return;
+            }
+            setStatus((current) =>
+              current.gazeLandmarksMissing
+                ? { ...current, gazeLandmarksMissing: false }
+                : current,
+            );
 
             const verdict = tracker.push(metrics);
 
@@ -609,6 +637,7 @@ export function useProctoring({
         facePresent: false,
         gazeReady: false,
         calibrationProgress: 0,
+        gazeLandmarksMissing: false,
         lookingAway: false,
       }));
     };
@@ -729,6 +758,7 @@ export function useProctoring({
       ...current,
       gazeReady: false,
       calibrationProgress: 0,
+      gazeLandmarksMissing: false,
       lookingAway: false,
     }));
   }, [endGazeEpisode]);

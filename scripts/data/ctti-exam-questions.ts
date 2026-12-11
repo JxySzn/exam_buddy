@@ -1,3 +1,5 @@
+import { computerScienceQuestions } from "./ctti-computer-science-questions";
+
 export type SeedQuestion = {
   prompt: string;
   points: number;
@@ -557,7 +559,28 @@ export const englishQuestions: SeedQuestion[] = [
   ]),
 ];
 
+// Seeded-random reuse selection for the new 30/40/30 exam (seed 20261211,
+// mulberry32 + Fisher-Yates, see scripts/swap-ctti-questions.ts). Indices are
+// 0-based into the full mathQuestions / englishQuestions banks above, which
+// are kept intact as the source banks.
+const SELECTED_MATH_INDICES = [
+  1, 2, 3, 4, 5, 7, 8, 10, 11, 12, 13, 14, 16, 19, 20, 22, 25, 27, 28, 31, 33,
+  34, 35, 37, 40, 43, 45, 46, 47, 49,
+];
+const SELECTED_ENGLISH_INDICES = [
+  0, 2, 5, 6, 7, 8, 9, 10, 11, 12, 14, 15, 17, 18, 19, 20, 22, 23, 24, 25, 26,
+  27, 28, 30, 31, 32, 33, 34, 36, 37, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49,
+];
+
+export const selectedMathQuestions: SeedQuestion[] = SELECTED_MATH_INDICES.map(
+  (i) => mathQuestions[i],
+);
+export const selectedEnglishQuestions: SeedQuestion[] =
+  SELECTED_ENGLISH_INDICES.map((i) => englishQuestions[i]);
+
+/** New exam composition: 30 Mathematics, 40 English, 30 Computer Science. */
 export const cttiExamQuestions: SeedQuestion[] = [
-  ...mathQuestions,
-  ...englishQuestions,
+  ...selectedMathQuestions,
+  ...selectedEnglishQuestions,
+  ...computerScienceQuestions,
 ];
