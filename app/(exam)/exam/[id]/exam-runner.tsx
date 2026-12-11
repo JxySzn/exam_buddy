@@ -576,19 +576,18 @@ export function ExamRunner({
             </div>
           </dl>
 
-          {unansweredIndexes.length > 0 ? (
-            <p className="text-warning text-sm">
-              You still have {unansweredIndexes.length}{" "}
-              {unansweredIndexes.length === 1 ? "question" : "questions"}{" "}
-              without an answer. Unanswered questions score zero.
-            </p>
-          ) : null}
-
-          <AlertDialogFooter>
-            {firstUnanswered !== null ? (
+          {firstUnanswered !== null ? (
+            <>
+              <p className="text-warning text-sm font-medium">
+                You still have {unansweredIndexes.length}{" "}
+                {unansweredIndexes.length === 1 ? "question" : "questions"}{" "}
+                without an answer. Unanswered questions score zero.
+              </p>
               <Button
                 type="button"
                 variant="outline"
+                size="sm"
+                className="w-fit justify-self-start"
                 onClick={() => {
                   setSubmitDialogOpen(false);
                   setCurrentIndex(firstUnanswered);
@@ -597,7 +596,10 @@ export function ExamRunner({
               >
                 Review unanswered
               </Button>
-            ) : null}
+            </>
+          ) : null}
+
+          <AlertDialogFooter>
             <AlertDialogCancel>Keep writing</AlertDialogCancel>
             <AlertDialogAction
               disabled={submitting}
