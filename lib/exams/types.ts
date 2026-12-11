@@ -33,8 +33,6 @@ export type ExamRunnerExam = {
   requireCamera: boolean;
   autoSubmitOnLeave: boolean;
   graceSeconds: number;
-  requireGazeCheck: boolean;
-  lookAwayGraceSeconds: number;
 };
 
 export type ExamRunnerQuestion = {
@@ -47,5 +45,4 @@ export type ExamRunnerQuestion = {
 export type ExamRunnerAttempt = {
   id: string;
   startedAt: string;
-  gazeStrikes: number;
 };

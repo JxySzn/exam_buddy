@@ -49,11 +49,6 @@ function proctoringNotice(input: ExamInviteEmailInput) {
   if (input.requireCamera) {
     rules.push("Keep your camera on and your face visible for the whole exam.");
   }
-  if (input.requireCamera && input.requireGazeCheck) {
-    rules.push(
-      `Look at the screen. Looking away sounds an alarm; after three warnings a ${input.lookAwayGraceSeconds}-second countdown submits the exam.`,
-    );
-  }
   if (input.autoSubmitOnLeave) {
     rules.push(
       `Stay on the exam page. If you switch tabs or leave, it submits automatically after a ${input.graceSeconds}-second grace period.`,

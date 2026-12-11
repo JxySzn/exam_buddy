@@ -1,6 +1,6 @@
 import { Suspense, type ReactNode } from "react";
 import { and, asc, eq, inArray } from "drizzle-orm";
-import { BookOpen, Clock, Eye, ListChecks, ShieldAlert } from "lucide-react";
+import { BookOpen, Clock, ListChecks, ShieldAlert } from "lucide-react";
 import { notFound } from "next/navigation";
 
 import { db } from "@/db";
@@ -171,13 +171,6 @@ async function ExamContent({ params }: { params: Promise<{ id: string }> }) {
                   ? "Camera proctoring is on"
                   : "Camera proctoring is off"}
               </li>
-              {exam.requireCamera && exam.requireGazeCheck ? (
-                <li className="text-warning flex items-center gap-4 py-5">
-                  <Eye className="size-5 shrink-0" />
-                  Looking away sounds an alarm — 3 warnings, then a{" "}
-                  {exam.lookAwayGraceSeconds}s countdown
-                </li>
-              ) : null}
               {exam.autoSubmitOnLeave ? (
                 <li className="text-warning flex items-center gap-4 py-5">
                   <ShieldAlert className="size-5 shrink-0" />
@@ -306,13 +299,10 @@ async function ExamContent({ params }: { params: Promise<{ id: string }> }) {
         requireCamera: exam.requireCamera,
         autoSubmitOnLeave: exam.autoSubmitOnLeave,
         graceSeconds: exam.graceSeconds,
-        requireGazeCheck: exam.requireGazeCheck,
-        lookAwayGraceSeconds: exam.lookAwayGraceSeconds,
       }}
       attempt={{
         id: attempt.id,
         startedAt: attempt.startedAt.toISOString(),
-        gazeStrikes: attempt.gazeStrikes,
       }}
       questions={runnerQuestions}
       initialAnswers={initialAnswers}

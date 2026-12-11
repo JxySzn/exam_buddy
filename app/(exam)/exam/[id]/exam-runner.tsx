@@ -15,9 +15,7 @@ import {
   Check,
   CheckCircle2,
   Clock,
-  Eye,
   Loader2,
-  RotateCcw,
   ShieldAlert,
   ShieldCheck,
   Volume2,
@@ -46,7 +44,6 @@ import {
 } from "@/components/ui/card";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { useProctoring } from "@/hooks/use-proctoring";
-import { WARNING_STRIKES } from "@/lib/proctoring/gaze";
 import type {
   ExamRunnerAttempt,
   ExamRunnerExam,
@@ -250,11 +247,8 @@ export function ExamRunner({
   const proctoring = useProctoring({
     enabled: true,
     requireCamera: exam.requireCamera,
-    requireGazeCheck: exam.requireGazeCheck,
     autoSubmitOnLeave: exam.autoSubmitOnLeave,
     graceSeconds: exam.graceSeconds,
-    lookAwayGraceSeconds: exam.lookAwayGraceSeconds,
-    initialGazeStrikes: attempt.gazeStrikes,
     videoRef,
     onAutoSubmit: (reason) => {
       void submit(reason);
@@ -305,9 +299,7 @@ export function ExamRunner({
     [attempt.id],
   );
 
-  const warningActive = proctoring.phase === "warning";
   const graceActive = proctoring.graceRemaining !== null;
-  const gazeOn = exam.requireCamera && exam.requireGazeCheck;
   const progressPercent =
     questions.length === 0 ? 0 : (answeredCount / questions.length) * 100;
 
@@ -315,18 +307,14 @@ export function ExamRunner({
     .map((question, index) => (answers[question.id] ? null : index))
     .filter((index): index is number => index !== null);
   const firstUnanswered = unansweredIndexes[0] ?? null;
-  const warningsRemaining = Math.max(
-    0,
-    WARNING_STRIKES - proctoring.gazeStrikes,
-  );
 
-  // Preflight gate: camera ready, alarm audibly tested, gaze calibrated —
-  // all before the exam becomes interactive.
-  const soundNeeded = gazeOn || exam.autoSubmitOnLeave;
+  // Preflight gate: camera ready and alarm audibly tested — both before
+  // the exam becomes interactive. Face-in-frame is checked continuously
+  // during the exam, not gated here beyond the camera starting.
+  const soundNeeded = exam.requireCamera || exam.autoSubmitOnLeave;
   const cameraOk = !exam.requireCamera || proctoring.cameraReady;
   const soundOk = !soundNeeded || soundChecked;
-  const gazeOk = !gazeOn || proctoring.gazeReady;
-  const preflightOk = cameraOk && soundOk && gazeOk;
+  const preflightOk = cameraOk && soundOk;
   const showPreflight =
     !preflightDismissed && (exam.requireCamera || exam.autoSubmitOnLeave);
 
@@ -406,23 +394,6 @@ export function ExamRunner({
         </div>
       </header>
 
-      {warningActive ? (
-        <div
-          className="border-danger/30 bg-danger/10 border-b px-4 py-2"
-          aria-live="assertive"
-        >
-          <div className="text-danger mx-auto flex max-w-3xl items-center gap-2 text-sm font-medium">
-            <Eye className="size-4 shrink-0" />
-            <span>
-              Look at the screen — warning {proctoring.warningNumber} of 3.
-              {proctoring.warningNumber === 3
-                ? " The next look-away starts a countdown that submits your exam."
-                : " Look back at the exam to clear it."}
-            </span>
-          </div>
-        </div>
-      ) : null}
-
       {graceActive ? (
         <div
           className="border-danger/30 bg-danger/10 border-b px-4 py-2"
@@ -431,13 +402,11 @@ export function ExamRunner({
           <div className="text-danger mx-auto flex max-w-3xl items-center gap-2 text-sm font-medium">
             <ShieldAlert className="size-4 shrink-0" />
             <span>
-              {proctoring.phase === "countdown"
-                ? `Do not look away — submitting in ${proctoring.graceRemaining}s.`
-                : `Auto-submitting in ${proctoring.graceRemaining}s — ${
-                    proctoring.lastViolation
-                      ? VIOLATION_LABELS[proctoring.lastViolation]
-                      : "you left the exam"
-                  }. Return to the exam now to cancel.`}
+              {`Auto-submitting in ${proctoring.graceRemaining}s — ${
+                proctoring.lastViolation
+                  ? VIOLATION_LABELS[proctoring.lastViolation]
+                  : "you left the exam"
+              }. Return to the exam now to cancel.`}
             </span>
           </div>
         </div>
@@ -536,11 +505,9 @@ export function ExamRunner({
         <div className="border-border flex flex-col gap-3 border-t pt-5 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-muted-foreground flex items-start gap-1.5 text-xs">
             <ShieldCheck className="mt-px size-3.5 shrink-0" />
-            {gazeOn
-              ? `Looking away sounds an alarm. Three warnings, then a ${exam.lookAwayGraceSeconds}-second countdown before the exam submits.`
-              : exam.autoSubmitOnLeave
-                ? `Leaving this screen for more than ${exam.graceSeconds}s submits the exam automatically.`
-                : "Auto-submit on leaving is disabled for this exam."}
+            {exam.autoSubmitOnLeave
+              ? `Leaving this screen for more than ${exam.graceSeconds}s submits the exam automatically.`
+              : "Auto-submit on leaving is disabled for this exam."}
           </p>
           <div
             className={`flex shrink-0 items-center gap-2 ${
@@ -607,14 +574,6 @@ export function ExamRunner({
                 {formatTime(secondsLeft)}
               </dd>
             </div>
-            {gazeOn ? (
-              <div className="flex items-center justify-between">
-                <dt className="text-muted-foreground">Gaze warnings left</dt>
-                <dd className="font-medium tabular-nums">
-                  {warningsRemaining} of {WARNING_STRIKES}
-                </dd>
-              </div>
-            ) : null}
           </dl>
 
           {unansweredIndexes.length > 0 ? (
@@ -675,22 +634,10 @@ export function ExamRunner({
                 <span className="bg-warning size-2 rounded-full" />
                 <span className="text-warning">No face in view</span>
               </>
-            ) : gazeOn && !proctoring.gazeReady ? (
-              <>
-                <span className="bg-muted-foreground size-2 animate-pulse rounded-full" />
-                <span className="text-muted-foreground">Calibrating gaze…</span>
-              </>
-            ) : gazeOn && proctoring.lookingAway ? (
-              <>
-                <Eye className="text-danger size-3.5" />
-                <span className="text-danger">Look at the screen</span>
-              </>
             ) : (
               <>
                 <span className="bg-success size-2 rounded-full" />
-                <span className="text-success">
-                  {gazeOn ? "Eyes on screen" : "Face detected"}
-                </span>
+                <span className="text-success">Face detected</span>
               </>
             )}
           </div>
@@ -706,8 +653,8 @@ export function ExamRunner({
                 Before you begin
               </CardTitle>
               <CardDescription>
-                Camera, alarm sound and gaze calibration must pass before the
-                exam starts. Looking away during calibration restarts it.
+                Camera and alarm sound must pass before the exam starts. Keep
+                your face in view for the whole exam.
               </CardDescription>
             </CardHeader>
             <CardContent className="flex flex-col gap-5">
@@ -780,53 +727,6 @@ export function ExamRunner({
                           <Volume2 className="size-4" />
                         )}
                         Test alarm
-                      </Button>
-                    ) : null}
-                  </div>
-                </div>
-              ) : null}
-
-              {gazeOn ? (
-                <div className="flex items-start gap-3">
-                  {gazeOk ? (
-                    <Check className="text-success mt-0.5 size-5 shrink-0" />
-                  ) : (
-                    <Eye className="text-muted-foreground mt-0.5 size-5 shrink-0" />
-                  )}
-                  <div className="min-w-0 flex-1">
-                    <p className="flex items-center justify-between text-sm font-medium">
-                      <span>Gaze calibration</span>
-                      <span className="text-muted-foreground tabular-nums">
-                        {Math.round(proctoring.calibrationProgress * 100)}%
-                      </span>
-                    </p>
-                    <div className="bg-muted mt-2 h-1.5 overflow-hidden rounded-full">
-                      <div
-                        className="bg-success h-full rounded-full transition-[width]"
-                        style={{
-                          width: `${proctoring.calibrationProgress * 100}%`,
-                        }}
-                      />
-                    </div>
-                    <p className="text-muted-foreground mt-1.5 text-sm">
-                      {gazeOk
-                        ? "Calibrated — your neutral gaze is recorded."
-                        : proctoring.gazeLandmarksMissing
-                          ? "Your face is detected, but eye landmarks are unavailable. Improve the lighting, remove glare, and centre your face."
-                          : proctoring.facePresent
-                            ? "Look at the screen and keep your head still."
-                            : "Centre your face in the camera frame."}
-                    </p>
-                    {proctoring.calibrationProgress > 0 || gazeOk ? (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        className="mt-2"
-                        onClick={() => proctoring.recalibrate()}
-                      >
-                        <RotateCcw className="size-4" />
-                        Recalibrate
                       </Button>
                     ) : null}
                   </div>
