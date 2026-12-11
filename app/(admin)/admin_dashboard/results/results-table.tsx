@@ -1,21 +1,34 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useTransition } from "react";
 import {
   ArrowDown,
   ArrowUp,
   ArrowUpDown,
   MoreHorizontal,
   Search,
+  Trash2,
   X,
 } from "lucide-react";
+import { toast } from "sonner";
 
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
@@ -45,6 +58,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+
+import { deleteResultAction } from "./actions";
 
 export type AdminResultRow = {
   id: string;
@@ -144,6 +159,10 @@ export function ResultsTable({
     key: "date",
     direction: "desc",
   });
+  const [deleteTarget, setDeleteTarget] = useState<AdminResultRow | null>(
+    null,
+  );
+  const [isPending, startTransition] = useTransition();
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -201,6 +220,23 @@ export function ResultsTable({
         key,
         direction: key === "name" || key === "email" || key === "exam" ? "asc" : "desc",
       };
+    });
+  }
+
+  function handleDelete() {
+    const target = deleteTarget;
+    if (!target) return;
+
+    startTransition(async () => {
+      const result = await deleteResultAction(target.id);
+      if (result.ok) {
+        toast.success(
+          `Deleted ${target.studentName}'s result for ${target.examTitle}.`,
+        );
+      } else {
+        toast.error(result.error);
+      }
+      setDeleteTarget(null);
     });
   }
 
@@ -402,7 +438,16 @@ export function ResultsTable({
                           <MoreHorizontal />
                         </Button>
                       </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end" className="w-44" />
+                      <DropdownMenuContent align="end" className="w-44">
+                        <DropdownMenuItem
+                          variant="destructive"
+                          disabled={isPending}
+                          onSelect={() => setDeleteTarget(row)}
+                        >
+                          <Trash2 />
+                          Delete result
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
                     </DropdownMenu>
                   </TableCell>
                 </TableRow>
@@ -411,6 +456,40 @@ export function ResultsTable({
           </Table>
         )}
       </div>
+
+      <AlertDialog
+        open={deleteTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete result?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This permanently deletes {deleteTarget?.studentName}&rsquo;s
+              result for {deleteTarget?.examTitle} (
+              {deleteTarget?.score}/{deleteTarget?.totalPoints} on{" "}
+              {deleteTarget?.dateLabel}) along with its answers and
+              proctoring events. This cannot be undone, and the student will
+              be able to take this exam again.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isPending}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              disabled={isPending}
+              onClick={(event) => {
+                event.preventDefault();
+                handleDelete();
+              }}
+            >
+              {isPending ? "Deleting..." : "Delete result"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
